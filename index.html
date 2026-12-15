@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Hind:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://cf-blast.livelikecdn.com" crossorigin>
-<link rel="preconnect" href="https://arcade-web.livelikecdn.com" crossorigin>
+<link rel="preconnect" href="https://arcade-backend.livelikecdn.com" crossorigin>
 <style>
 
   :root {
@@ -311,13 +311,10 @@
   /* a closed sheet must not peek above the floating tablet position */
   .lw-sheet:not([data-open="true"]):not([data-closing="true"]) { visibility:hidden; }
   @media (min-width:900px) { .lw-sheet { width:640px; } }
-  @media (max-height:520px) { .lw-sheet { height:auto; min-height:min(300px,92%); } .lws-live { min-height:280px; } }
-  /* live LiveLike trivia inside the drawer */
-  .lw-sheet[data-live="true"] .lws-question-wrap, .lw-sheet[data-live="true"] .lws-result, .lw-sheet[data-live="true"] .lws-toast { display:none !important; }
-  .lws-live { display:none; flex:1 1 0; min-height:0; width:100%; border-radius:var(--radius-lg); overflow:hidden; background:#000; position:relative; }
-  .lw-sheet[data-live="true"] .lws-live { display:block; }
-  .lws-live ll-trivia { display:block; height:100%; width:100%; }
-  .lws-live-msg { margin:0; height:100%; display:flex; align-items:center; justify-content:center; padding:24px; text-align:center; color:#fff; font-family:var(--font-paragraph-family); font-size:var(--fs-paragraph-med); }
+  @media (max-height:520px) { .lw-sheet { height:auto; min-height:min(300px,92%); } }
+  /* neutral message state (loading / next game date / error) reuses the designed question block */
+  .lws-question-wrap[data-empty="true"] .lws-options { display:none; }
+  .lws-question-wrap[data-empty="true"] .lws-question { text-align:center; margin:auto 0; }
 
 </style>
 </head>
@@ -339,8 +336,6 @@
           <div class="lw-sponsor" style="position:static;"><div class="lw-sponsor-size">75x25</div></div>
         </div>
       </div>
-
-      <div class="lws-live" id="lws-live"></div>
 
       <div class="lws-question-wrap" id="lws-question-wrap">
         <p class="lws-question">Which pitcher threw back to back no-hitters for The Storm in the same season?</p>
@@ -630,6 +625,7 @@
     }
 
     function answer(selectedBtn) {
+      if (liveActive) { liveAnswer(selectedBtn); return; }
       var correct = applyAnswerVisual(selectedBtn);
       lastSelectedBtn = selectedBtn;
 
@@ -1065,41 +1061,120 @@
       }).catch(function (e) { console.warn('[DailyPlay] streak read failed', e); postNative({ type: 'dailyplay:error', where: 'streak', message: String(e && e.message || e) }); return null; });
     }
 
-    // ---- LiveLike trivia (<ll-trivia> web component, exactly as texastech.com/arcade loads it) ----
-    var liveHost = document.getElementById('lws-live');
-    var sdkPromise = null;
-    function loadSdk() {
-      if (customElements.get('ll-trivia')) return Promise.resolve();
-      if (!sdkPromise) sdkPromise = new Promise(function (res, rej) {
-        var s = document.createElement('script'); s.type = 'module'; s.src = LL.sdk; s.onerror = function () { rej(new Error('SDK failed to load')); };
-        document.head.appendChild(s);
-        Promise.race([customElements.whenDefined('ll-trivia'), new Promise(function (_, r) { setTimeout(function () { r(new Error('SDK timeout')); }, 12000); })]).then(res, rej);
+    // ---- LiveLike trivia data -> the DESIGNED question / answer / toast / result screens (no LiveLike UI) ----
+    // Same endpoints LiveLike's own trivia page uses (read from its published SDK):
+    //   GET  arcade-backend/v2/minigames/instances/{gameId}/list/        which weekly instance is live   (Authorization: token)
+    //   GET  arcade-backend/v2/minigames/{gameId}/{instanceId}/          instance details -> program id
+    //   GET  cf-blast/programs/{programId}/widgets/                      the questions (text-quiz widgets)
+    //   GET  cf-blast/profiles/{id}/widget-interactions/?widget_kind=text-quiz   this fan's previous answers (Bearer)
+    //   POST <choice>.answer_url                                          record an answer -> {is_correct}   (Bearer)
+    //   POST arcade-backend/v1/minigames/trivia/credit/                   first-answer credit               (Authorization: token)
+    //   POST arcade-backend/v1/minigames/game-completed/                  fires the "game-completed" action = the Daily Play streak
+    var ARC2 = 'https://arcade-backend.livelikecdn.com/v2/', ARC1 = 'https://arcade-backend.livelikecdn.com/v1/';
+    var qTextEl = document.querySelector('#lws-question-wrap .lws-question'), optionsWrap = document.getElementById('lws-options');
+    var T = null;                       // current trivia run: {instance, questions[], idx, correct, answeredBefore, ...}
+    var liveActive = false, liveBusy = false;
+    var optionTemplate = options[0].cloneNode(false);
+
+    function arcade(method, url, token, body) {
+      return fetch(url, { method: method, headers: { 'Content-Type': 'application/json', Authorization: token }, body: body ? JSON.stringify(body) : undefined })
+        .then(function (r) { if (!r.ok) throw new Error(r.status + ' ' + url); return r.json(); });
+    }
+    function pickInstance(list) {
+      var inst = list.filter(function (d) { return d.setting && d.setting.schedule && d.setting.schedule.publish_time; })
+        .sort(function (a, b) { return Date.parse(a.setting.schedule.publish_time) - Date.parse(b.setting.schedule.publish_time); });
+      var now = Date.now(), cur = null, next = null;
+      for (var i = 0; i < inst.length; i++) {
+        if (Date.parse(inst[i].setting.schedule.publish_time) <= now) cur = inst[i]; else { next = inst[i]; break; }
+      }
+      return { current: (cur && cur.active === 'ACTIVE') ? cur : null, nextPublish: next ? Date.parse(next.setting.schedule.publish_time) : null };
+    }
+    function loadTrivia() {
+      return initLiveLike().then(function (s) {
+        var tok = s.profile.access_token;
+        return arcade('GET', ARC2 + 'minigames/instances/' + gameId() + '/list/?application_id=' + LL.clientId + '&all=yes', tok).then(function (l) {
+          var pick = pickInstance(l.results || []);
+          if (!pick.current) return { none: true, nextPublish: pick.nextPublish };
+          var iid = pick.current.instance_id;
+          return arcade('GET', ARC2 + 'minigames/' + gameId() + '/' + iid + '/?application_id=' + LL.clientId, tok).then(function (d) {
+            var pid = (d.program_id && d.program_id.length) ? d.program_id : d.external_id;
+            return Promise.all([
+              ajax(LL.api + 'programs/' + pid + '/widgets/?page_size=100'),
+              ajax(LL.api + 'profiles/' + s.profile.id + '/widget-interactions/?widget_kind=text-quiz', { token: tok }).catch(function () { return { interactions: {} }; })
+            ]).then(function (r) {
+              var prior = {}; ((r[1].interactions || {})['text-quiz'] || []).forEach(function (x) { prior[x.widget_id] = x; });
+              var qs = (r[0].results || []).filter(function (w) { return w.kind === 'text-quiz'; }).map(function (w) { w._cd = JSON.parse(w.custom_data); return w; })
+                .sort(function (a, b) { return a._cd.sort_id - b._cd.sort_id; }).map(function (w) {
+                  var by = {}; w.choices.forEach(function (c) { by[(c.description || '').trim()] = c; });
+                  var prev = prior[w.id];
+                  return { id: w.id, text: w.question, impression: w.impression_url, answeredChoice: prev ? prev.choice_id : null, wasCorrect: prev ? !!prev.is_correct : false,
+                    choices: w._cd.choices.map(function (c) { var d = (c.description || '').trim(), m = by[d] || {}; return { text: d, isCorrect: !!(m.is_correct != null ? m.is_correct : c.is_correct), answerUrl: m.answer_url, id: m.id }; }) };
+                });
+              return { none: false, instanceId: iid, questions: qs, token: tok, nextPublish: pick.nextPublish };
+            });
+          });
+        });
       });
-      return sdkPromise;
     }
-    function liveMsg(t) { liveHost.innerHTML = '<p class="lws-live-msg">' + t + '</p>'; }
-    function mountLive() {
-      liveMsg('Loading…');
-      return Promise.all([loadSdk(), initLiveLike()]).then(function () {
-        liveHost.innerHTML = '';
-        var el = document.createElement('ll-trivia');
-        el.className = 'll-trivia-host'; el.setAttribute('data-animations', 'on');
-        el.accessToken = session.profile.access_token; el.profileId = session.profile.id;
-        el.clientId = LL.clientId; el.gameId = P.get('gameId') || LL.gameId;
-        liveHost.appendChild(el); return true;
-      }).catch(function (e) { console.warn('[DailyPlay] live trivia unavailable', e); liveMsg('Trivia is unavailable right now. Please try again.'); return false; });
+    function gameId() { return P.get('gameId') || LL.gameId; }
+    function showNotice(text) {          // reuse the designed question block for a plain message (loading / unavailable / error)
+      qTextEl.textContent = text; questionWrap.setAttribute('data-empty', 'true'); resultPane.style.display = 'none'; questionWrap.style.display = '';
     }
-    function unmountLive() { liveHost.innerHTML = ''; }
+    function fmtNext(ms) { try { return new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(ms); } catch (e) { return new Date(ms).toString(); } }
+    function renderQuestion(q) {
+      questionWrap.removeAttribute('data-empty'); qTextEl.textContent = q.text;
+      while (optionsWrap.firstChild) optionsWrap.removeChild(optionsWrap.firstChild);
+      q.choices.forEach(function (c, i) {
+        var b = optionTemplate.cloneNode(false); b.textContent = c.text; b.setAttribute('data-correct', c.isCorrect ? 'true' : 'false');
+        b.addEventListener('click', function () { answer(b); }); b._choice = c; optionsWrap.appendChild(b);
+      });
+      options = Array.prototype.slice.call(optionsWrap.querySelectorAll('.lws-option'));
+      resetQuestion();
+      if (q.impression) arcade('POST', q.impression, 'Bearer ' + session.profile.access_token).catch(function () {});
+    }
+    function startTrivia() {
+      liveActive = true; T = null; showNotice('Loading…');
+      return loadTrivia().then(function (r) {
+        if (r.none || !r.questions.length) { showNotice(r.nextPublish ? 'The next trivia is on ' + fmtNext(r.nextPublish) + '.' : 'Trivia isn’t available right now.'); return; }
+        T = { instanceId: r.instanceId, token: r.token, questions: r.questions, idx: 0, correct: 0, credit: false, done: false, nextPublish: r.nextPublish };
+        r.questions.forEach(function (q) { if (q.answeredChoice) { T.credit = true; if (q.wasCorrect) T.correct++; } });
+        var first = r.questions.findIndex(function (q) { return !q.answeredChoice; });
+        if (first < 0) { T.done = true; T.idx = r.questions.length; setCTA(true); setResultPane(winOf()); return; }   // already played this week
+        T.idx = first; renderQuestion(r.questions[first]);
+      }).catch(function (e) { console.warn('[DailyPlay] trivia load failed', e); postNative({ type: 'dailyplay:error', where: 'trivia', message: String(e && e.message || e) }); showNotice('Trivia is unavailable right now. Please try again.'); });
+    }
+    function winOf() { return T.questions.length ? (T.correct / T.questions.length) >= 0.5 : false; }   // same 50% tier LiveLike's own result screen uses
     var completedThisOpen = false;
-    // LiveLike's trivia component announces completion on window ('analytics-event'; same hook the arcade page uses).
-    // The streak advances on COMPLETION (not score); LiveLike records it server-side, so poll briefly for it.
-    window.addEventListener('analytics-event', function (e) {
-      var d = e.detail || {}; if (d.eventName !== 'game_completed') return;
-      completedThisOpen = true; setCTA(true);
-      postNative({ type: 'dailyplay:game_completed', game: 'trivia', data: d.eventData || null });
-      var tries = 0; (function poll() { reportStreak().then(function (st) {
-        if ((!st || (st.state !== 'started' && st.state !== 'continued')) && ++tries < 4) setTimeout(poll, 1500); }); })();
-    });
+    function liveAnswer(btn) {
+      if (liveBusy || !T || T.done) return; liveBusy = true;
+      var q = T.questions[T.idx], c = btn._choice;
+      options.forEach(function (b) { b.disabled = true; });
+      var post = c.answerUrl ? arcade('POST', c.answerUrl, 'Bearer ' + session.profile.access_token).then(function (r) { return !!r.is_correct; }).catch(function () { return c.isCorrect; }) : Promise.resolve(c.isCorrect);
+      post.then(function (correct) {
+        btn.setAttribute('data-correct', correct ? 'true' : 'false');
+        applyAnswerVisual(btn); lastSelectedBtn = btn; if (correct) T.correct++;
+        if (!T.credit) { T.credit = true; arcade('POST', ARC1 + 'minigames/trivia/credit/', T.token, { game_id: gameId(), instance_id: T.instanceId }).catch(function () {}); }
+        var base = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-base')) || 250;
+        setTimeout(function () { openToast(correct ? 'success' : 'danger', correct ? 'Great Job' : 'Close One'); }, base);
+        setTimeout(function () {
+          closeToast();
+          if (T.idx < T.questions.length - 1) {                    // next question: fade out, swap, fade in
+            var fade = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-fast')) || 150;
+            questionWrap.classList.add('lws-fade-out');
+            setTimeout(function () { T.idx++; renderQuestion(T.questions[T.idx]); liveBusy = false; }, fade);
+          } else { finishTrivia(); }
+        }, base + 1400);
+      });
+    }
+    function finishTrivia() {
+      T.done = true; completedThisOpen = true; var won = winOf(); showResult(won); setCTA(true);
+      arcade('POST', ARC1 + 'minigames/game-completed/', T.token, { game_id: gameId(), instance_id: T.instanceId }).catch(function (e) { postNative({ type: 'dailyplay:error', where: 'game-completed', message: String(e && e.message || e) }); });
+      postNative({ type: 'dailyplay:game_completed', game: 'trivia', data: { correct: T.correct, total: T.questions.length, won: won } });
+      // the streak action is recorded server-side right after game-completed; poll briefly for the real number
+      var tries = 0; (function poll() { setTimeout(function () { reportStreak().then(function (st) {
+        if ((!st || (st.state !== 'started' && st.state !== 'continued')) && ++tries < 4) poll(); }); }, 1200); })();
+      liveBusy = false;
+    }
 
     // ---- drawer lifecycle: opens by itself; closing tells the app to dismiss the web view ----
     function openSheet(el) { _openSheet(el); postNative({ type: 'dailyplay:sheet', open: true }); }
@@ -1107,16 +1182,15 @@
       _closeSheet(); postNative({ type: 'dailyplay:sheet', open: false });
       var outMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-sheet-out')) || 240;
       setTimeout(function () {
-        if (activeSheetEl === sheet) unmountLive();
-        if (completedThisOpen) reportStreak();            // final real number for the app's card
+                if (completedThisOpen) reportStreak();            // final real number for the app's card
         postNative({ type: 'dailyplay:close', completed: completedThisOpen });
         completedThisOpen = false;
       }, outMs + 30);
     }
     function openGame() {
       if (gameVariant === 'wordle') { if (playedToday) { wwReopenReview(); } else { wwResetGame(); } openSheet(wwSheet); return; }
-      if (liveEnabled) { sheet.setAttribute('data-live', 'true'); mountLive(); openSheet(sheet); return; }   // LiveLike restores a finished game itself
-      sheet.removeAttribute('data-live');
+      if (liveEnabled) { startTrivia(); openSheet(sheet); return; }   // designed screens, driven by LiveLike's endpoints
+      liveActive = false;
       if (playedToday) {
         resultPane.setAttribute('data-active', 'false'); resultPane.style.display = 'none';
         questionWrap.style.display = ''; questionWrap.classList.remove('lws-fade-out');
