@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Daily Play</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Hind:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cf-blast.livelikecdn.com" crossorigin>
+<link rel="preconnect" href="https://arcade-web.livelikecdn.com" crossorigin>
+<style>
+
+  :root {
+    --radius-components:4px; --radius-cards:4px; --radius-modules:4px; --radius-full:999px; --radius-med:6px; --radius-sm:4px; --radius-xsm:2px;
+    /* --radius-lg (corner-radius/rounded-lg, primitives.json = 8) and --radius-5xl (corner-radius/rounded-5xl,
+       primitives.json = 32) added for the Daily Play module / play bottom sheet build -- both confirmed real
+       tokens that this file hadn't needed before now, not one-off literals. */
+    --radius-lg:8px; --radius-5xl:32px;
+    --space-0-5:2px; --space-1:3px; --space-1-5:4px; --space-2:6px; --space-2-5:8px; --space-3:9px; --space-4:12px; --space-6:18px;
+    /* --space-8 (spacing/space-8, mobile_tokens.json = 24) added for the play bottom sheet's win/loss content gap. */
+    --space-8:24px;
+    --mod-pad-h:18px; --mod-pad-v:18px; --mod-gap:12px; --page-pad-h:18px; --page-pad-v:18px;
+    --fs-heading-med:18px; --fs-title-med:16px; --fs-title-sm:14px; --fs-details:12px; --fs-details-caps:12px; --fs-text:14px; --fs-paragraph-med:14px; --fs-paragraph-sm:12px;
+    /* --fs-title-lg (font size/title-lg = 20), --fs-heading-sm (heading-sm = 16) and --fs-paragraph-lg
+       (paragraph-lg = 16), all confirmed in mobile_tokens.json, added for the Daily Play card copy and the
+       trivia sheet's question/heading text. */
+    --fs-title-lg:20px; --fs-heading-sm:16px; --fs-paragraph-lg:16px;
+    /* --fs-hero (font size/hero, mobile_tokens.json = 26) added for the Word Guess tile letters and the
+       stats panel's big numbers. */
+    --fs-hero:26px;
+    --white:#ffffff; --black:#000000; --success:#047425;
+    /* --- motion tokens, per sidearm-motion-standard.md §1 -- added for the play bottom sheet's
+       open/dismiss transitions (never hardcoded ms/curves). --- */
+    --motion-fast:150ms; --motion-base:250ms; --motion-sheet-in:300ms; --motion-sheet-out:240ms;
+    --ease-standard:cubic-bezier(0.4,0,0.2,1); --ease-decelerate:cubic-bezier(0,0,0.2,1); --ease-accelerate:cubic-bezier(0.4,0,1,1);
+    --scrim:rgba(0,0,0,0.40);
+  }
+
+  /* ============ school + theme token sets ============
+     Scoped on .hs-page (the same element the school/theme dropdown toggles), so switching either
+     control recolors and re-fonts the whole prototype -- not just the header. Rockmount values
+     confirmed via get_variable_defs on the actual homescreen node; Storm + dark-theme values carried
+     over verbatim from this project's other component builds (app-nav-btm.html, app-game-tile.html,
+     app-nav.html) since Storm/dark are not this specific homescreen's own Figma mode but are this
+     library's established alternate profiles. */
+  .hs-page[data-school="rockmount"] { --font-heading:'Rajdhani',sans-serif; --font-title:'Rajdhani',sans-serif; --font-subheading:'Rajdhani',sans-serif; --font-nav:'Rajdhani',sans-serif; --font-base:'Rajdhani',sans-serif; --font-paragraph:'Hind',sans-serif; --font-family:'Rajdhani',sans-serif; --font-weight-bold:700; --card-radius:4px; --module-radius:4px; --comp-radius:4px; }
+  .hs-page[data-school="storm"]     { --font-heading:'IBM Plex Sans',sans-serif; --font-title:'IBM Plex Sans',sans-serif; --font-subheading:'IBM Plex Sans',sans-serif; --font-nav:'IBM Plex Sans',sans-serif; --font-base:'IBM Plex Sans',sans-serif; --font-paragraph:'IBM Plex Sans',sans-serif; --font-family:'IBM Plex Sans',sans-serif; --font-weight-bold:600; --card-radius:8px; --module-radius:12px; --comp-radius:6px; }
+
+  .hs-page[data-school="rockmount"][data-theme="light"] { --primary:#002d5e; --primary-alt:#002650; --primary-active:#001f42; --on-primary:#ffffff; --brand-safe:#002d5e; }
+  .hs-page[data-school="rockmount"][data-theme="dark"]  { --primary:#002d5e; --primary-alt:#001f42; --primary-active:#001f42; --on-primary:#ffffff; --brand-safe:#4a90d9; }
+  .hs-page[data-school="storm"][data-theme="light"]     { --primary:#0051ba; --primary-alt:#003a85; --primary-active:#002f7a; --on-primary:#ffffff; --brand-safe:#0051ba; }
+  .hs-page[data-school="storm"][data-theme="dark"]      { --primary:#0051ba; --primary-alt:#003a85; --primary-active:#002f7a; --on-primary:#ffffff; --brand-safe:#5b9be0; }
+
+  .hs-page[data-theme="light"] { --background:#ffffff; --surface:#f0f0f0; --border:#e0e0e0; --muted:#5c5c5c; --safe:#1d1d1d; --surface-alt:#e8e8e8; --danger:#c10814; --danger-tint:#f9e6e8; --success:#047425; --success-tint:#e9f3eb; --info:#155eef; --info-tint:#e8effd; --page:#f7f7f7; }
+  .hs-page[data-theme="dark"]  { --background:#1d1d1d; --surface:#242424; --border:#323232; --muted:#b3b3b3; --safe:#f7f7f7; --surface-alt:#2b2b2b; --danger:#f9e6e8; --danger-tint:#c10814; --success:#a5ceb1; --success-tint:#047425; --info:#e8effd; --info-tint:#155eef; --page:#161616; }
+  img { display:block; max-width:100%; }
+  button { font-family:inherit; }
+  a { color:inherit; text-decoration:none; }
+
+  /* ---- Icon normalization: icon-library.json ships hardcoded fill on inner paths; recolor via currentColor override ---- */
+  .icon { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .icon svg { display:block; width:100%; height:100%; }
+  .icon.tint-current svg path, .icon.tint-current svg circle, .icon.tint-current svg rect, .icon.tint-current svg polygon, .icon.tint-current svg ellipse, .icon.tint-current svg g { fill:currentColor !important; }
+
+  /* Scoped on .hs-page[data-school] itself (not just .lw-scope) because the trivia sheet (.lw-sheet-stage)
+     is a SIBLING of .hs-scroll, not a descendant of .lw-scope -- see "host containment" note on .hs-page
+     above. Defining these at the page level lets both the card and the sheet inherit the same per-school
+     type roles; .agt-scope's own locally-scoped equivalents still win for its own subtree via normal
+     cascade/inheritance (closer ancestor), so this doesn't disturb that card. */
+  .hs-page[data-school="rockmount"] { --font-details-family:'Rajdhani',sans-serif; --font-details-bold:600; --font-title-family:'Rajdhani',sans-serif; --font-title-bold:700; --font-paragraph-family:'Hind',sans-serif; --font-paragraph-bold:600; --font-paragraph-regular:400; --font-base-family:'Rajdhani',sans-serif; --font-base-bold:700; }
+  .hs-page[data-school="storm"]     { --font-details-family:'IBM Plex Sans',sans-serif; --font-details-bold:500; --font-title-family:'IBM Plex Sans',sans-serif; --font-title-bold:700; --font-paragraph-family:'IBM Plex Sans',sans-serif; --font-paragraph-bold:500; --font-paragraph-regular:400; --font-base-family:'IBM Plex Sans',sans-serif; --font-base-bold:600; }
+  .lw-scope { --comp-height:48px; --comp-pad-horizontal:16px; --comp-space:5px; --lw-text-size:16px; } /* medium_tokens.json, confirmed in the frame export */
+  .lw-sponsor { position:absolute; right:18px; top:14px; background:var(--surface-alt); display:flex; align-items:center; justify-content:center; border-radius:var(--radius-xsm); }
+  .lw-sponsor-size { display:flex; flex-direction:column; align-items:center; justify-content:center; width:75px; height:25px; border-radius:var(--radius-cards); font-family:var(--font-details-family); font-size:8px; color:var(--muted); text-align:center; }
+  /* ============ Daily Play — trivia bottom sheet ============
+     Built from live Figma frame data (get_design_context on node 4318:992124, "LlTriviaSheetWip" / file
+     "🔭 Exploration — LikeLike"). Mechanics (scrim, slide-up/down, drag-to-dismiss) follow
+     sidearm-motion-standard.md §5 "Bottom sheets" and this project's own app-btm-sheet.html pattern verbatim;
+     the sheet's own visual specifics (32px top radius, 72×4px grab bar) are this specific frame's confirmed,
+     literal values and are used per the "live Figma data wins" rule -- flagged here as a deviation from both
+     the motion standard's generic 16px/4×36px guidance AND from app-btm-sheet.html's own confirmed 30px/60×6px
+     values, since this is a different, separately-confirmed Figma component, not the same one re-skinned. */
+  .lw-sheet-stage { position:absolute; inset:0; z-index:30; pointer-events:none; }
+  .lw-sheet-stage[data-active="true"] { pointer-events:auto; }
+  .lw-scrim { position:absolute; inset:0; background:var(--scrim); opacity:0; transition:opacity var(--motion-sheet-in) var(--ease-standard); }
+  .lw-scrim[data-open="true"] { opacity:1; }
+  .lw-scrim[data-closing="true"] { transition:opacity var(--motion-sheet-out) var(--ease-standard); }
+  /* Fixed height (428px) rather than content-driven, per direct instruction: the sheet must stay the same
+     height across the whole flow (question → correct/incorrect → win/loss), not resize as content changes.
+     428px is Figma's own confirmed literal for this sheet's win/loss container (the only state its export
+     gave an explicit height for) -- used here as the one height for every state, not just that one, so the
+     question view no longer dictates a shorter box that the result view would otherwise grow past. The
+     max-height safety cap is kept for short viewports where 428px plus the page's own chrome wouldn't fit. */
+  .lw-sheet { position:absolute; left:0; right:0; bottom:0; width:100%; height:428px; max-height:92%; background:var(--background); border-radius:var(--radius-5xl) var(--radius-5xl) 0 0; box-shadow:0 2px 18px rgba(0,0,0,.12); display:flex; flex-direction:column; align-items:center; gap:var(--space-6); padding:18px 18px 28px; transform:translateY(100%); transition:transform var(--motion-sheet-in) var(--ease-decelerate); touch-action:none; overflow-y:auto; scrollbar-width:none; -ms-overflow-style:none; }
+  .lw-sheet::-webkit-scrollbar { display:none; }
+  .lw-sheet[data-open="true"] { transform:translateY(0); }
+  .lw-sheet[data-closing="true"] { transition:transform var(--motion-sheet-out) var(--ease-accelerate); }
+  .lw-sheet[data-dragging="true"] { transition:none; }
+  @media (prefers-reduced-motion: reduce) {
+    .lw-sheet { transform:none !important; opacity:0; transition:opacity 120ms linear !important; }
+    .lw-sheet[data-open="true"] { opacity:1; }
+    .lw-scrim { transition:opacity 120ms linear !important; }
+  }
+  .lws-drag { display:flex; justify-content:center; width:100%; cursor:grab; }
+  .lws-drag:active { cursor:grabbing; }
+  .lws-bar { width:72px; height:4px; border-radius:var(--radius-full); background:#e2e2e2; }
+  .lws-header { display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; }
+  .lws-heading-row { display:flex; align-items:center; justify-content:center; gap:var(--space-4); min-height:25px; width:100%; }
+  .lws-label-sponsor { display:flex; align-items:center; gap:var(--space-1); }
+  .lws-main-logo { width:20px; height:20px; display:flex; align-items:center; justify-content:center; color:var(--safe); }
+  .lws-main-logo svg { width:100%; height:100%; }
+  .lws-title { margin:0; font-family:var(--font-title-family); font-weight:var(--font-title-bold); font-size:var(--fs-heading-med); letter-spacing:.02em; text-transform:uppercase; color:var(--safe); line-height:1.15; }
+  .lws-presented { display:flex; align-items:center; gap:4px; }
+  .lws-presented span { font-family:var(--font-details-family); font-size:var(--fs-details); color:var(--muted); }
+  /* Crossfade between the answered question screen and the win/loss result, per direct instruction (quicker,
+     and a fade rather than the previous instant cut). Done as a sequential fade -- out, then in -- rather than
+     a true simultaneous crossfade, since both panes are normal flex children sharing the sheet's one fixed-
+     height content area (see .lw-sheet's own height comment): having both visible at once would split that
+     space between two flex:1 children instead of one. --motion-fast is this project's own "quick" motion token,
+     used here specifically because the request was for quicker, not the base/default speed used elsewhere. */
+  .lws-question-wrap { background:var(--background); display:flex; flex:1 0 0; min-height:0; flex-direction:column; gap:16px; align-items:center; justify-content:center; width:100%; max-width:300px; opacity:1; transition:opacity var(--motion-fast) var(--ease-standard); }
+  .lws-question-wrap.lws-fade-out { opacity:0; }
+  .lws-question { margin:0; font-family:var(--font-paragraph-family); font-weight:var(--font-paragraph-bold); font-size:var(--fs-paragraph-lg); line-height:1.4; color:var(--safe); text-align:center; width:100%; }
+  .lws-options { display:flex; flex-direction:column; gap:8px; align-items:stretch; width:100%; }
+  .lws-option { position:relative; display:flex; align-items:center; justify-content:center; height:var(--comp-height,48px); padding:0 var(--comp-pad-horizontal,16px); border-radius:var(--radius-full); border:1.5px solid var(--border); background:transparent; font-family:var(--font-base-family); font-weight:var(--font-base-bold); font-size:var(--lw-text-size,16px); text-transform:uppercase; color:var(--safe); cursor:pointer; width:100%; }
+  .lws-option[data-state="unselected"] { opacity:.5; cursor:default; }
+  .lws-option[data-state="correct"] { border-color:transparent; background:var(--success-tint); color:var(--success); opacity:1; }
+  .lws-option[data-state="incorrect"] { border-color:transparent; background:var(--danger-tint); color:var(--danger); opacity:1; }
+  .lws-option-icon { position:absolute; right:16px; top:50%; transform:translateY(-50%); width:14px; height:14px; }
+  /* Enters by sliding down from the sheet's top edge into its resting spot, per direct instruction -- not a
+     plain fade. Resting position is left:50%/top:84px (clear of the header, over the question/result content);
+     the closed/entry-start state sits 18px above that, still inside the sheet's own top edge. Entry decelerates
+     (settles into place), exit accelerates (per sidearm-motion-standard.md §1's shared entry/exit principle) --
+     data-open drives the entry transition, data-closing swaps in the accelerate curve for the reverse. */
+  .lws-toast { position:absolute; left:50%; top:84px; transform:translate(-50%,-18px); display:flex; align-items:center; justify-content:center; padding:8px 12px; border-radius:var(--radius-med); box-shadow:0 1px 12px rgba(0,0,0,.08); opacity:0; transition:opacity var(--motion-base) var(--ease-accelerate), transform var(--motion-base) var(--ease-accelerate); pointer-events:none; white-space:nowrap; z-index:5; }
+  .lws-toast[data-open="true"] { opacity:1; transform:translate(-50%,0); transition:opacity var(--motion-base) var(--ease-decelerate), transform var(--motion-base) var(--ease-decelerate); }
+  .lws-toast[data-closing="true"] { transition:opacity var(--motion-base) var(--ease-accelerate), transform var(--motion-base) var(--ease-accelerate); }
+  @media (prefers-reduced-motion: reduce) {
+    .lws-toast, .lws-toast[data-open="true"], .lws-toast[data-closing="true"] { transform:translate(-50%,0) !important; transition:opacity 120ms linear !important; }
+  }
+  .lws-toast[data-type="success"] { background:var(--success-tint); }
+  .lws-toast[data-type="success"] p { color:var(--success); }
+  .lws-toast[data-type="danger"] { background:var(--danger-tint); }
+  .lws-toast[data-type="danger"] p { color:var(--danger); }
+  .lws-toast p { margin:0; font-family:var(--font-paragraph-family); font-weight:var(--font-paragraph-bold); font-size:var(--fs-paragraph-med); line-height:1.4; }
+  .lws-result { display:none; flex:1 0 0; flex-direction:column; gap:8px; align-items:center; justify-content:center; width:100%; min-height:200px; opacity:0; transition:opacity var(--motion-fast) var(--ease-standard); }
+  .lws-result[data-active="true"] { opacity:1; }
+  .lws-result img { width:180px; height:180px; }
+  .lws-result p { margin:0; font-family:var(--font-title-family); font-weight:var(--font-title-bold); font-size:var(--fs-heading-sm); letter-spacing:.02em; text-transform:uppercase; color:var(--brand-safe); text-align:center; line-height:1.15; }
+
+  /* ============ Daily Play — Word Guess (wordle) sheet ============
+     Source: Figma node 4318:978685 (".ll-wordle-sheet-wip"), states default/in-progress/complete-win/
+     complete-loss/help/stats/win/loss, plus the "Flows - Word Guess" frames for timing (same two development
+     annotations as trivia: toast after a slight delay, auto-advance to the finish screen after a further
+     hold -- reusing this module's existing toast/result timing and sequencing rather than inventing new values).
+     Shares .lws-drag/.lws-bar/.lws-header/.lws-title/.lws-toast/.lws-result with the trivia sheet (same
+     component family, same header/toast/result chrome); what's new here is the letter grid and keyboard.
+     Height is NOT fixed at 428px the way the trivia sheet is: that fix was specifically about trivia's own
+     question→result handoff staying one size: Word Guess's own content (6 guess rows + keyboard) is taller
+     than trivia's and Figma itself only fixes a height on the "help" state (648px), leaving every other state
+     content-sized -- so this sheet sizes to its content up to the shared 92% max-height cap instead.
+     Adaptations, flagged: (1) the win screen's elaborate multi-layer confetti animation and the loss screen's
+     own distinct graphic are not reproduced -- this build reuses the same win/loss artwork already supplied
+     for the trivia game (state_win.svg/state_loss.svg), for visual consistency across both games rather than
+     building a second illustration pipeline. (2) the stats panel shows Figma's own unconfigured zero-state
+     (Played/Won/Win % all 0, an empty guess-distribution) rather than tracking real play history across
+     sessions -- there's no persistence layer in this prototype to back it with real numbers. (3) dictionary
+     validation of guesses is skipped (any 5-letter input submits) -- a real word list is out of scope here.
+     (4) "hero" typography (the big letter glyphs) reuses --font-title-family/--font-title-bold, the same
+     reuse-rather-than-new-namespace decision already made and flagged for "heading" elsewhere in this module. */
+  /* Overrides the trivia-specific fixed 428px from the shared .lw-sheet base (see that rule's own comment) --
+     Word Guess is NOT held to one constant height across its states; it sizes to its content up to the shared
+     92% cap instead, per this block's own opening comment. */
+  /* height:auto here is only the FALLBACK before JS measures and locks a real pixel height (see the "lock the
+     sheet's height" comment near buildWordleKeyboard()), per direct instruction: the sheet itself should never
+     resize when switching between the game view and the help/stats panels -- that resize was the actual
+     source of "jutteryness," not a transition timing problem. Once locked, help/stats safely go back to the
+     same flex:1 0 0 "fill the fixed-height parent" pattern trivia's own panes already use (reverted from the
+     flex:0 0 auto content-sizing fix, which was the right call for a still-auto-height sheet but is no longer
+     needed once the sheet has a real fixed height to fill). */
+  .lww-sheet { height:auto; max-height:92%; gap:var(--space-6); }
+  /* "actions" row (stats + help), per Figma's own confirmed structure: gap 4px, icons in a 20x20 box, row
+     right-aligned (justify-end) above the grid with 8px below it -- not positioned over the header. */
+  .lww-actions { display:flex; gap:4px; align-items:center; justify-content:flex-end; width:100%; max-width:300px; padding-bottom:8px; }
+  .lww-icon-btn { display:flex; align-items:center; justify-content:center; width:20px; height:20px; padding:0; background:none; border:none; color:var(--safe); cursor:pointer; }
+  .lww-icon-btn svg { width:100%; height:100%; }
+  /* max-width:300px moved off this wrapper and onto .lww-actions/.lww-grid specifically (below), per direct
+     correction: the grid genuinely is 300px wide in Figma's own source, but the keyboard is a sibling with its
+     own full-width container, not scoped to that same 300px -- capping it there was what broke the Enter/Back
+     alignment (see .lww-keyboard's own comment). */
+  .lww-game-wrap { display:flex; flex-direction:column; gap:var(--space-6); align-items:center; width:100%; }
+  .lww-grid { display:flex; flex-direction:column; gap:8px; align-items:center; width:100%; max-width:300px; }
+  .lww-row { display:flex; gap:8px; align-items:center; width:100%; }
+  .lww-tile { flex:1 0 0; aspect-ratio:1/1; min-width:0; display:flex; align-items:center; justify-content:center; border-radius:var(--radius-cards); border:1px solid var(--border); background:transparent; }
+  .lww-tile p { margin:0; font-family:var(--font-title-family); font-weight:var(--font-title-bold); font-size:var(--fs-hero); line-height:1; color:var(--on-primary); text-transform:uppercase; }
+  .lww-tile[data-state="correct"] { border-color:transparent; background:#147a3b; }
+  .lww-tile[data-state="present"] { border-color:transparent; background:#c7450e; }
+  .lww-tile[data-state="absent"] { border-color:transparent; background:#9c9c9c; }
+  .lww-tile[data-state="typed"] { border-color:var(--safe); }
+  .lww-tile[data-state="typed"] p, .lww-tile[data-state=""] p, .lww-tile:not([data-state]) p { color:var(--safe); }
+  /* a quick per-tile flip as a row is scored, staggered left to right -- not sourced from Figma (a static
+     frame can't carry this), built using this project's own standard "quick" motion token rather than
+     inventing a new duration, since a reveal with no motion at all would be a jarring instant color swap
+     across a whole row. */
+  .lww-tile.lww-reveal { animation:lww-tile-flip var(--motion-base) var(--ease-standard) both; }
+  @keyframes lww-tile-flip { 0% { transform:scaleY(1); } 50% { transform:scaleY(.1); } 100% { transform:scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { .lww-tile.lww-reveal { animation:none; } }
+  /* Keyboard rows, per direct correction ("strict sizing from the figma link"): letter keys are a literal
+     fixed 32x40px, rounded 8px, gap 4px between keys within a row -- the row itself is simply centered
+     (justify-content:center), NOT stretched to fill the sheet's width via flexible key sizing, which is what
+     this build had wrong before (flex:1 with a max-width cap still lets keys grow to fill the row, which
+     Figma's own fixed-width, centered rows never do -- row 2 has 9 keys and is visibly narrower than row 1's
+     10, not equal-width). Only Enter/Back (the two wide keys on row 3) are flex, filling the width left over
+     after the 7 fixed-width letter keys on that row -- matching Figma's own "flex-[1_0_0] min-w-px" treatment
+     for exactly those two keys and no others. Row 2's own 15.5px side padding (Figma's own literal value, not
+     rounded) is reproduced directly rather than approximated. */
+  /* Fixed at 356px -- row 1's own exact natural content width (10 keys × 32px + 9 gaps × 4px = 356px) -- rather
+     than width:100% of the 300px grid, per direct correction: Enter's left edge must meet Q's left edge and
+     Back's right edge must meet P's right edge. With the keyboard sized to exactly match row 1's content, row
+     1 fills it edge to edge with zero centering offset, and Enter/Back (flex:1 0 0, filling whatever space row
+     3's 7 fixed letter keys don't use) also reach exactly those same two edges -- no padding hack needed on
+     either row to fake the alignment, it falls out of the two rows sharing one exact-fit container. Row 2's 9
+     keys are narrower than this container and simply center within it via justify-content, which is also what
+     Figma's own (slightly different, ~15.5px) side padding was approximating by hand for that one row. */
+  .lww-keyboard { display:flex; flex-direction:column; gap:6px; align-items:center; width:356px; max-width:100%; }
+  .lww-key-row { display:flex; gap:4px; justify-content:center; width:100%; }
+  .lww-key { flex:0 0 auto; width:32px; height:40px; display:flex; align-items:center; justify-content:center; border:none; border-radius:8px; background:var(--surface-alt); color:var(--safe); font-family:var(--font-base-family); font-weight:500; font-size:12px; cursor:pointer; padding:0; }
+  .lww-key.lww-key-wide { flex:1 0 0; width:auto; min-width:0; font-size:10px; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; overflow:hidden; }
+  .lww-key[data-state="correct"] { background:#147a3b; color:var(--on-primary); }
+  .lww-key[data-state="present"] { background:#c7450e; color:var(--on-primary); }
+  .lww-key[data-state="absent"] { background:#696969; color:var(--on-primary); }
+  /* flex:0 0 auto (content-sized), not flex:1 0 0 -- that "grow to fill remaining space" pattern only works
+     inside a FIXED-height flex parent (which is what the trivia sheet's own question/result panes rely on,
+     since .lw-sheet is fixed at 428px there). .lww-sheet is deliberately height:auto instead (see its own CSS
+     comment), so flex-basis:0 + min-height:0 here had nothing to grow into and collapsed to zero height --
+     invisible despite display:flex actually being applied (confirmed via computed style, not just the data-
+     active attribute) -- which is exactly the bug behind "the grid disappears but no info screen shows." */
+  /* Per direct instruction, only the info panel itself pops in (scale + fade) -- the sheet it sits inside
+     never moves or resizes, now that its height is locked (see .lww-sheet comment above). display is toggled
+     via JS (same "set display, force reflow, then flip the animated attribute" pattern as .lws-result already
+     uses), since display can't itself be transitioned. */
+  /* justify-content:center added per direct correction -- align-items:center alone only centers horizontally;
+     with the sheet's height now locked (see the height-lock comment near buildWordleKeyboard()), these panes'
+     content is typically shorter than the fixed space they fill, so without vertical centering it was sitting
+     at the top with empty space left below rather than centered in the wrapper. */
+  .lww-help, .lww-stats { display:none; flex:1 0 0; flex-direction:column; justify-content:center; align-items:center; gap:8px; width:100%; max-width:300px; min-height:0; overflow-y:auto; opacity:0; transform:scale(.97); transition:opacity var(--motion-fast) var(--ease-decelerate), transform var(--motion-fast) var(--ease-decelerate); }
+  .lww-help[data-active="true"], .lww-stats[data-active="true"] { opacity:1; transform:scale(1); }
+  @media (prefers-reduced-motion: reduce) {
+    .lww-help, .lww-stats { transform:none !important; transition:opacity 120ms linear !important; }
+  }
+  .lww-help-actions, .lww-stats-actions { display:flex; gap:4px; align-items:center; justify-content:flex-end; padding-bottom:8px; width:100%; }
+  .lww-help-back { display:flex; align-items:center; gap:4px; background:none; border:none; padding:0; cursor:pointer; font-family:var(--font-details-family); font-weight:var(--font-details-bold); font-size:var(--fs-details); color:var(--safe); opacity:.8; }
+  /* icon-close (plain X), per this project's own established convention: "same close icon treatment as every
+     other dismissible component in this library" (app-btm-sheet.html's own close button comment) -- not the
+     circled variant this build mistakenly picked from the reference screenshot's visual appearance alone. */
+  .lww-help-back svg { width:16px; height:16px; }
+  .lww-help-back svg path { fill:currentColor; }
+  /* Per the designer's reference screenshot, the primary "How To Play" heading gets an underline accent that
+     the other headings in this panel (Example, Statistics, Guess Distribution) don't -- a one-off emphasis
+     treatment on the page's own title, not a shared heading style. */
+  .lww-help-heading.lww-help-heading-main { text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
+  /* justify-content:center added per direct correction: this card has flex:1 0 0, so it grows to fill all of
+     its parent's available height -- which meant the justify-content:center on .lww-help/.lww-stats had no
+     leftover space left to actually center anything (the card ate it all via flex-grow). The real fix is
+     centering the card's OWN content within itself, here, not its parent. */
+  .lww-help-card { border:0.6px solid var(--border); border-radius:8px; width:100%; padding:12px 18px; display:flex; flex-direction:column; justify-content:center; gap:24px; align-items:center; flex:1 0 0; min-height:0; overflow-y:auto; }
+  .lww-help-heading { margin:0; font-family:var(--font-title-family); font-weight:var(--font-title-bold); font-size:var(--fs-heading-sm); letter-spacing:.02em; text-transform:uppercase; color:var(--safe); text-align:center; width:100%; }
+  .lww-help-copy { margin:0; font-family:var(--font-paragraph-family); font-weight:var(--font-paragraph-bold); font-size:var(--fs-paragraph-sm); line-height:1.4; color:var(--safe); text-align:center; width:100%; }
+  .lww-example-row { display:flex; gap:5px; align-items:center; justify-content:center; width:100%; }
+  .lww-example-tile { width:36px; height:36px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:var(--radius-cards); }
+  .lww-example-tile p { margin:0; font-family:var(--font-title-family); font-weight:var(--font-title-bold); font-size:16px; color:var(--on-primary); text-transform:uppercase; }
+  .lww-legend { display:flex; flex-direction:column; gap:8px; align-items:flex-start; width:100%; background:var(--surface); border-radius:8px; padding:12px; }
+  .lww-legend-row { display:flex; gap:8px; align-items:center; width:100%; }
+  .lww-legend-row p { margin:0; flex:1 0 0; font-family:var(--font-paragraph-family); font-weight:400; font-size:var(--fs-paragraph-sm); line-height:1.4; color:var(--muted); }
+  .lww-stat-row { display:flex; align-items:center; width:100%; }
+  .lww-stat { flex:1 0 0; display:flex; flex-direction:column; gap:4px; align-items:center; }
+  .lww-stat-num { margin:0; font-family:var(--font-title-family); font-weight:var(--font-title-bold); font-size:var(--fs-hero); color:var(--safe); line-height:1; }
+  .lww-stat-label { margin:0; font-family:var(--font-details-family); font-weight:var(--font-details-bold); font-size:var(--fs-details); color:var(--safe); opacity:.8; }
+  .lww-dist { display:flex; flex-direction:column; gap:6px; align-items:flex-start; width:100%; }
+  .lww-dist-row { display:flex; gap:8px; align-items:center; width:100%; }
+  .lww-dist-row span:first-child { font-family:var(--font-details-family); font-weight:var(--font-details-bold); font-size:var(--fs-details); color:var(--muted); width:8px; }
+  .lww-dist-bar { flex:1 0 0; min-width:16px; height:16px; background:rgba(0,0,0,.25); border-radius:2px; display:flex; align-items:center; justify-content:flex-end; padding:0 4px; }
+  .lww-dist-bar span { font-family:var(--font-details-family); font-weight:var(--font-details-bold); font-size:var(--fs-details); color:var(--on-primary); }
+
+  /* ============ buttons (shared) ============ */
+  .btn { display:flex; align-items:center; justify-content:center; gap:var(--space-2); width:100%; height:44px; border-radius:var(--radius-components); font-family:var(--font-base); font-weight:700; font-size:14px; text-transform:uppercase; letter-spacing:.02em; cursor:pointer; border:none; }
+  .btn .icon { width:16px; height:16px; }
+  .btn-primary { background:var(--primary); color:var(--on-primary); }
+  .btn-primary .icon { color:var(--on-primary); }
+  .btn-outline { background:transparent; color:var(--brand-safe); border:1.5px solid var(--brand-safe); }
+  .btn-outline .icon { color:var(--brand-safe); }
+  .btn-ghost { background:transparent; color:var(--brand-safe); border:none; text-decoration:none; }
+
+
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; height:100%; background:transparent; font-family:'Hind',sans-serif; color:#1d1d1d; -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
+  /* ---- drawer-only web view: the page IS the bottom sheet over a transparent background ---- */
+  .hs-page { position:fixed; inset:0; background:transparent; font-family:var(--font-paragraph); color:var(--safe); overflow:hidden; }
+  .lw-sheet-stage { position:absolute; inset:0; z-index:30; pointer-events:none; overflow:hidden; }
+  .lw-sheet-stage[data-active="true"] { pointer-events:auto; }
+  /* sheet: phones fill the width; wider screens get a centred column (left/right 0 + auto margins keeps the
+     slide/drag transforms untouched). Heights stay the prototype's own (trivia 428px, Word Guess content-driven,
+     both capped at 92% of the view) -- tablets only get a little more room for the live trivia. */
+  .lw-sheet { left:0; right:0; margin-inline:auto; width:min(100%,560px); padding-bottom:calc(28px + env(safe-area-inset-bottom,0px)); }
+  @media (min-width:600px) {
+    .lw-sheet { width:min(100%,600px); height:min(520px,92%); padding-inline:24px; border-radius:var(--radius-5xl); bottom:max(16px,env(safe-area-inset-bottom,0px)); padding-bottom:28px; }
+    .lww-sheet { height:auto; }
+    .lww-grid { max-width:340px; }
+    .lww-keyboard { width:420px; }
+  }
+  /* a closed sheet must not peek above the floating tablet position */
+  .lw-sheet:not([data-open="true"]):not([data-closing="true"]) { visibility:hidden; }
+  @media (min-width:900px) { .lw-sheet { width:640px; } }
+  @media (max-height:520px) { .lw-sheet { height:auto; min-height:min(300px,92%); } .lws-live { min-height:280px; } }
+  /* live LiveLike trivia inside the drawer */
+  .lw-sheet[data-live="true"] .lws-question-wrap, .lw-sheet[data-live="true"] .lws-result, .lw-sheet[data-live="true"] .lws-toast { display:none !important; }
+  .lws-live { display:none; flex:1 1 0; min-height:0; width:100%; border-radius:var(--radius-lg); overflow:hidden; background:#000; position:relative; }
+  .lw-sheet[data-live="true"] .lws-live { display:block; }
+  .lws-live ll-trivia { display:block; height:100%; width:100%; }
+  .lws-live-msg { margin:0; height:100%; display:flex; align-items:center; justify-content:center; padding:24px; text-align:center; color:#fff; font-family:var(--font-paragraph-family); font-size:var(--fs-paragraph-med); }
+
+</style>
+</head>
+<body>
+<div class="hs-page lw-scope" id="hs-page" data-school="rockmount" data-theme="light">
+  <div class="lw-sheet-stage" id="lw-sheet-stage">
+    <div class="lw-scrim" id="lw-scrim" data-open="false"></div>
+    <div class="lw-sheet" id="lw-sheet" role="dialog" aria-modal="true" aria-labelledby="lws-title" data-open="false">
+      <div class="lws-drag" id="lws-drag"><div class="lws-bar"></div></div>
+      <div class="lws-header">
+        <div class="lws-heading-row">
+          <div class="lws-label-sponsor">
+            <span class="lws-main-logo"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 8.5V21H9V14H15V21H22V8.5L12 2Z" fill="currentColor"/></svg></span>
+            <p class="lws-title" id="lws-title">[schoolname] trivia</p>
+          </div>
+        </div>
+        <div class="lws-presented">
+          <span>Presented by</span>
+          <div class="lw-sponsor" style="position:static;"><div class="lw-sponsor-size">75x25</div></div>
+        </div>
+      </div>
+
+      <div class="lws-live" id="lws-live"></div>
+
+      <div class="lws-question-wrap" id="lws-question-wrap">
+        <p class="lws-question">Which pitcher threw back to back no-hitters for The Storm in the same season?</p>
+        <div class="lws-options" id="lws-options">
+          <button class="lws-option" type="button" data-correct="false">Answer Text Here</button>
+          <button class="lws-option" type="button" data-correct="false">Answer Text Here</button>
+          <button class="lws-option" type="button" data-correct="true">Answer Text Here</button>
+          <button class="lws-option" type="button" data-correct="false">Answer Text Here</button>
+        </div>
+      </div>
+
+      <div class="lws-result" id="lws-result">
+        <img id="lws-result-img" src="" alt="">
+        <p id="lws-result-caption"></p>
+      </div>
+
+      <div class="lws-toast" id="lws-toast" data-type="success"><p id="lws-toast-text">Great Job</p></div>
+    </div>
+
+    <!-- ============ Word Guess (wordle) sheet -- see its own CSS comment for sourcing/adaptations ============ -->
+    <div class="lw-sheet lww-sheet" id="lww-sheet" role="dialog" aria-modal="true" aria-labelledby="lww-title" data-open="false">
+      <div class="lws-drag" id="lww-drag"><div class="lws-bar"></div></div>
+      <div class="lws-header">
+        <div class="lws-heading-row">
+          <div class="lws-label-sponsor">
+            <span class="lws-main-logo"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 8.5V21H9V14H15V21H22V8.5L12 2Z" fill="currentColor"/></svg></span>
+            <p class="lws-title" id="lww-title">[schoolname] word guess</p>
+          </div>
+        </div>
+        <div class="lws-presented">
+          <span>Presented by</span>
+          <div class="lw-sponsor" style="position:static;"><div class="lw-sponsor-size">75x25</div></div>
+        </div>
+      </div>
+
+      <div class="lww-game-wrap" id="lww-game-wrap">
+        <!-- "actions" row: per direct correction, this sits here (right-aligned, above the grid) per Figma's
+             own confirmed structure (gap 4px, 20x20 icons, pb-8px, within the 300px word-guess container) --
+             not in the sheet header, which is where this build first (incorrectly) placed it. Order (stats
+             then help) and icon paths (icon-stats / icon-help from icon-library.json, fill hardened to
+             currentColor) per the supplied reference screenshot and direct instruction. -->
+        <div class="lww-actions">
+          <button class="lww-icon-btn" id="lww-stats-btn" type="button" aria-label="Statistics"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.00004 14C7.60004 14 7.33337 13.7333 7.33337 13.3333V6.66667C7.33337 6.26667 7.60004 6 8.00004 6C8.40004 6 8.66671 6.26667 8.66671 6.66667V13.3333C8.66671 13.7333 8.40004 14 8.00004 14ZM12.6667 13.3333V2.66667C12.6667 2.26667 12.4 2 12 2C11.6 2 11.3334 2.26667 11.3334 2.66667V13.3333C11.3334 13.7333 11.6 14 12 14C12.4 14 12.6667 13.7333 12.6667 13.3333ZM4.66671 13.3333V10.6667C4.66671 10.2667 4.40004 10 4.00004 10C3.60004 10 3.33337 10.2667 3.33337 10.6667V13.3333C3.33337 13.7333 3.60004 14 4.00004 14C4.40004 14 4.66671 13.7333 4.66671 13.3333Z" fill="currentColor"/></svg></button>
+          <button class="lww-icon-btn" id="lww-help-btn" type="button" aria-label="How to play"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#lwwIconHelpClip)"><path d="M7.99996 15.3333C6.54957 15.3333 5.13174 14.9032 3.92578 14.0974C2.71982 13.2916 1.77989 12.1463 1.22485 10.8063C0.669803 9.46635 0.524579 7.99187 0.807537 6.56934C1.0905 5.14681 1.78893 3.84014 2.81451 2.81455C3.8401 1.78897 5.14677 1.09053 6.5693 0.807575C7.99183 0.524617 9.46632 0.669842 10.8063 1.22488C12.1463 1.77993 13.2916 2.71986 14.0974 3.92582C14.9032 5.13178 15.3333 6.5496 15.3333 8C15.331 9.94422 14.5576 11.8081 13.1829 13.1829C11.8081 14.5577 9.94418 15.331 7.99996 15.3333ZM7.99996 2C6.81327 2 5.65324 2.35189 4.66654 3.01118C3.67985 3.67047 2.91081 4.60754 2.45669 5.7039C2.00256 6.80026 1.88374 8.00666 2.11525 9.17054C2.34676 10.3344 2.91821 11.4035 3.75732 12.2426C4.59644 13.0818 5.66553 13.6532 6.82942 13.8847C7.99331 14.1162 9.19971 13.9974 10.2961 13.5433C11.3924 13.0892 12.3295 12.3201 12.9888 11.3334C13.6481 10.3467 14 9.18669 14 8C13.998 6.4093 13.3653 4.8843 12.2405 3.7595C11.1157 2.63471 9.59066 2.00194 7.99996 2ZM8.1573 9.29867C8.40863 9.21467 10.6133 8.432 10.6133 6.66733C10.6145 6.03737 10.3926 5.42733 9.98699 4.94532C9.58137 4.46332 9.01821 4.14047 8.39731 4.03401C7.7764 3.92754 7.13786 4.04433 6.59483 4.36367C6.05181 4.68302 5.63938 5.18429 5.43063 5.77867C5.40161 5.86127 5.38914 5.94878 5.39394 6.0362C5.39873 6.12362 5.4207 6.20924 5.45859 6.28817C5.49647 6.3671 5.54954 6.43779 5.61474 6.49621C5.67995 6.55464 5.75603 6.59964 5.83863 6.62867C5.92123 6.65769 6.00874 6.67016 6.09616 6.66536C6.18358 6.66056 6.2692 6.63859 6.34813 6.60071C6.42706 6.56282 6.49775 6.50976 6.55618 6.44455C6.6146 6.37934 6.65961 6.30327 6.68863 6.22067C6.79305 5.92334 6.9994 5.67261 7.27109 5.51295C7.54278 5.35329 7.86223 5.29501 8.17279 5.34847C8.48335 5.40192 8.76495 5.56364 8.96762 5.80494C9.1703 6.04625 9.28095 6.35154 9.27996 6.66667C9.27996 7.35533 8.1353 7.89867 7.73596 8.034C7.65279 8.06167 7.57588 8.10544 7.50963 8.16283C7.44338 8.22022 7.38908 8.29009 7.34983 8.36846C7.31058 8.44684 7.28716 8.53217 7.28089 8.6196C7.27462 8.70702 7.28563 8.79483 7.3133 8.878C7.34096 8.96117 7.38474 9.03808 7.44212 9.10433C7.49951 9.17058 7.56939 9.22488 7.64776 9.26413C7.72613 9.30338 7.81147 9.32681 7.89889 9.33308C7.98632 9.33934 8.07412 9.32833 8.1573 9.30067V9.29867ZM7.99996 12C7.86811 12 7.73921 11.9609 7.62958 11.8876C7.51995 11.8144 7.4345 11.7103 7.38404 11.5885C7.33358 11.4666 7.32038 11.3326 7.34611 11.2033C7.37183 11.074 7.43532 10.9552 7.52856 10.8619C7.62179 10.7687 7.74058 10.7052 7.8699 10.6795C7.99922 10.6538 8.13327 10.667 8.25508 10.7174C8.3769 10.7679 8.48102 10.8533 8.55428 10.963C8.62753 11.0726 8.66663 11.2015 8.66663 11.3333C8.66663 11.5101 8.59639 11.6797 8.47137 11.8047C8.34634 11.9298 8.17677 12 7.99996 12ZM7.99996 11V11.3333V11Z" fill="currentColor"/></g><defs><clipPath id="lwwIconHelpClip"><rect width="16" height="16" fill="white"/></clipPath></defs></svg></button>
+        </div>
+        <div class="lww-grid" id="lww-grid"></div>
+        <div class="lww-keyboard" id="lww-keyboard"></div>
+      </div>
+
+      <div class="lww-help" id="lww-help">
+        <div class="lww-help-actions"><button class="lww-help-back" id="lww-help-back" type="button"><span>Back to Game</span><svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M12.4735 11.5268C12.5991 11.6523 12.6696 11.8226 12.6696 12.0001C12.6696 12.1777 12.5991 12.3479 12.4735 12.4735C12.348 12.599 12.1777 12.6695 12.0002 12.6695C11.8227 12.6695 11.6524 12.599 11.5269 12.4735L8.0002 8.94013L4.47354 12.4735C4.348 12.599 4.17774 12.6695 4.0002 12.6695C3.82267 12.6695 3.65241 12.599 3.52687 12.4735C3.40134 12.3479 3.33081 12.1777 3.33081 12.0001C3.33081 11.8226 3.40134 11.6523 3.52687 11.5268L7.0602 8.00013L3.52687 4.47346C3.40134 4.34793 3.33081 4.17766 3.33081 4.00013C3.33081 3.82259 3.40134 3.65233 3.52687 3.5268C3.65241 3.40126 3.82267 3.33073 4.0002 3.33073C4.17774 3.33073 4.348 3.40126 4.47354 3.5268L8.0002 7.06013L11.5269 3.5268C11.6524 3.40126 11.8227 3.33073 12.0002 3.33073C12.1777 3.33073 12.348 3.40126 12.4735 3.5268C12.5991 3.65233 12.6696 3.82259 12.6696 4.00013C12.6696 4.17766 12.5991 4.34793 12.4735 4.47346L8.9402 8.00013L12.4735 11.5268Z" fill="currentColor"/></svg></button></div>
+        <div class="lww-help-card">
+          <div>
+            <p class="lww-help-heading lww-help-heading-main">How To Play</p>
+            <p class="lww-help-copy">Each guess must be a 5-letter word or name. The color of the tiles will change to show how close your guess was to the word.</p>
+          </div>
+          <div style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center;">
+            <p class="lww-help-heading">Example</p>
+            <div class="lww-example-row">
+              <div class="lww-example-tile" style="background:#9c9c9c;"><p>T</p></div>
+              <div class="lww-example-tile" style="background:#c7450e;"><p>A</p></div>
+              <div class="lww-example-tile" style="background:#9c9c9c;"><p>B</p></div>
+              <div class="lww-example-tile" style="background:#c7450e;"><p>L</p></div>
+              <div class="lww-example-tile" style="background:#147a3b;"><p>E</p></div>
+            </div>
+          </div>
+          <div class="lww-legend">
+            <div class="lww-legend-row"><div class="lww-example-tile" style="width:28px;height:28px;background:#9c9c9c;flex-shrink:0;"></div><p>Gray letters aren't in the target word at all.</p></div>
+            <div class="lww-legend-row"><div class="lww-example-tile" style="width:28px;height:28px;background:#c7450e;flex-shrink:0;"></div><p>Orange letters are in the word but in the wrong spot.</p></div>
+            <div class="lww-legend-row"><div class="lww-example-tile" style="width:28px;height:28px;background:#147a3b;flex-shrink:0;"></div><p>Green letters are in the word and in the correct spot.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lww-stats" id="lww-stats">
+        <div class="lww-stats-actions"><button class="lww-help-back" id="lww-stats-back" type="button"><span>Back to Game</span><svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M12.4735 11.5268C12.5991 11.6523 12.6696 11.8226 12.6696 12.0001C12.6696 12.1777 12.5991 12.3479 12.4735 12.4735C12.348 12.599 12.1777 12.6695 12.0002 12.6695C11.8227 12.6695 11.6524 12.599 11.5269 12.4735L8.0002 8.94013L4.47354 12.4735C4.348 12.599 4.17774 12.6695 4.0002 12.6695C3.82267 12.6695 3.65241 12.599 3.52687 12.4735C3.40134 12.3479 3.33081 12.1777 3.33081 12.0001C3.33081 11.8226 3.40134 11.6523 3.52687 11.5268L7.0602 8.00013L3.52687 4.47346C3.40134 4.34793 3.33081 4.17766 3.33081 4.00013C3.33081 3.82259 3.40134 3.65233 3.52687 3.5268C3.65241 3.40126 3.82267 3.33073 4.0002 3.33073C4.17774 3.33073 4.348 3.40126 4.47354 3.5268L8.0002 7.06013L11.5269 3.5268C11.6524 3.40126 11.8227 3.33073 12.0002 3.33073C12.1777 3.33073 12.348 3.40126 12.4735 3.5268C12.5991 3.65233 12.6696 3.82259 12.6696 4.00013C12.6696 4.17766 12.5991 4.34793 12.4735 4.47346L8.9402 8.00013L12.4735 11.5268Z" fill="currentColor"/></svg></button></div>
+        <div class="lww-help-card">
+          <div style="width:100%;">
+            <p class="lww-help-heading" style="margin-bottom:8px;">Statistics</p>
+            <div class="lww-stat-row">
+              <div class="lww-stat"><p class="lww-stat-num">00</p><p class="lww-stat-label">Played</p></div>
+              <div class="lww-stat"><p class="lww-stat-num">00</p><p class="lww-stat-label">Won</p></div>
+              <div class="lww-stat"><p class="lww-stat-num">00%</p><p class="lww-stat-label">Win %</p></div>
+            </div>
+          </div>
+          <div style="width:100%;">
+            <p class="lww-help-heading" style="margin-bottom:8px;">Guess Distribution</p>
+            <div class="lww-dist">
+              <div class="lww-dist-row"><span>1</span><div class="lww-dist-bar" style="flex:0 0 20%;"><span>0</span></div></div>
+              <div class="lww-dist-row"><span>2</span><div class="lww-dist-bar" style="flex:0 0 20%;"><span>0</span></div></div>
+              <div class="lww-dist-row"><span>3</span><div class="lww-dist-bar" style="flex:0 0 20%;"><span>0</span></div></div>
+              <div class="lww-dist-row"><span>4</span><div class="lww-dist-bar" style="flex:0 0 20%;"><span>0</span></div></div>
+              <div class="lww-dist-row"><span>5</span><div class="lww-dist-bar" style="flex:0 0 20%;"><span>0</span></div></div>
+              <div class="lww-dist-row"><span>6</span><div class="lww-dist-bar" style="flex:0 0 20%;"><span>0</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="lws-result" id="lww-result">
+        <img id="lww-result-img" src="" alt="">
+        <p id="lww-result-caption"></p>
+      </div>
+
+      <div class="lws-toast" id="lww-toast" data-type="success"><p id="lww-toast-text">Great Job</p></div>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    var WIN_SRC  = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgdmlld0JveD0iMCAwIDE4MCAxODAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIG9wYWNpdHk9IjAuMSIgZD0iTTQ1IDk3TDQwIDEwN0w0MC41IDEwOS41TDc0LjUgMTM3TDg1IDEyOUw5MyAxMThMOTUgMTE0TDExMi41IDEzMkwxMTcgMTM2QzEyMCAxMzMuODMzIDEyNi4yIDEyOS40IDEyNyAxMjlDMTI4IDEyOC41IDEzMiAxMjEuNSAxMzIuNSAxMjFDMTMyLjkgMTIwLjYgMTM1LjY2NyAxMTUuODMzIDEzNyAxMTMuNUwxMzggMTA2QzEzNi4zMzMgMTA0LjUgMTMyLjkgMTAxLjQgMTMyLjUgMTAxQzEzMiAxMDAuNSAxMzEgOTcuNSAxMzEgOTdDMTMxIDk2LjYgMTMwLjY2NyA5NC4xNjY3IDEzMC41IDkzTDEyOS41IDg3TDEzMCA3OS41TDEzMi41IDcxLjVMMTM3IDYyLjVDMTM3LjgzMyA2MC44MzMzIDEzOS42IDU3LjQgMTQwIDU3QzE0MC41IDU2LjUgMTQxIDU0LjUgMTQxIDU0QzE0MSA1My42IDE0MC4zMzMgNTIuNSAxNDAgNTJDMTM5LjY2NyA1MS41IDEzOC45IDUwLjUgMTM4LjUgNTAuNUgxMzQuNUwxMjkgNTRDMTI2LjgzMyA1NiAxMjIuNCA2MC4xIDEyMiA2MC41QzEyMS42IDYwLjkgMTIxLjE2NyA2MCAxMjEgNTkuNUwxMjAuNSA1MVYzOS41QzExOS4zMzMgMzIuMzMzMyAxMTcgMTcuOSAxMTcgMTcuNUMxMTcgMTcuMSAxMTYuNjY3IDE1LjMzMzMgMTE2LjUgMTQuNUMxMTYuMTY3IDEzLjgzMzMgMTE1LjQgMTIuNSAxMTUgMTIuNUMxMTQuNSAxMi41IDExMyAxMSAxMTIuNSAxMC41QzExMi4xIDEwLjEgMTEwLjY2NyAxMCAxMTAgMTBMMTA2LjUgMTJMMTA1LjUgOUMxMDQuNjY3IDguMzMzMzMgMTAyLjkgNi45IDEwMi41IDYuNUMxMDIuMSA2LjEgMTAwLjMzMyA2IDk5LjUgNkw5NS41IDlMOTQuNSAxM0w5MCAxMi41TDg4IDE1TDg2LjUgMjBMODUgMjJMODEuNSAyM0M4MS4zMzMzIDIyLjE2NjcgODEgMjAuNCA4MSAyMEM4MSAxOS42IDgwLjMzMzMgMTguNSA4MCAxOEw3OCAxN0w3NCAxOEw3MC41IDIzLjVMNzAgMjcuNUw2OC41IDI5LjVMNjYuNSAyOC41TDY0LjUgMjlMNjEuNSAzNC41TDYwLjUgMzguNUw1Ni41IDQzTDU0LjUgNTIuNUw1Mi41IDY3LjVMNDUgOTdaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik02Mi40OTkxIDMzQzYyLjg5OTEgMzIuMiA2NC4zMzI0IDMwLjMzMzMgNjQuOTk5MSAyOS41QzY1LjgzMjQgMzAuMTY2NyA2Ny40OTkgMzEuNyA2Ny40OTkgMzIuNUM2Ny40OTkgMzMuMyA2Ni40OTkgMzUuNSA2NS45OTkgMzYuNUw2Mi45OTkgMzguNUM2Mi40OTkgMzguMTY2NyA2MS4zOTkxIDM3LjMgNjAuOTk5MSAzNi41QzYwLjQ5OTEgMzUuNSA2MS45OTkxIDM0IDYyLjQ5OTEgMzNaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBkPSJNNzIuOTk5NCAyMEM3My4zOTk0IDE5LjIgNzUuNDMzMyAxNy44MzMzIDc2LjEgMTdDNzYuOTMzMyAxNy42NjY3IDc4LjYgMTkuMiA3OC42IDIwQzc4LjYgMjAuOCA3Ny42IDIzIDc3LjEgMjRMNzMuNiAyOEM3My4xIDI3LjY2NjcgNzAuMzk5MyAyOC4zIDY5Ljk5OTMgMjcuNUM2OS40OTkzIDI2LjUgNzIuNDk5NCAyMSA3Mi45OTk0IDIwWiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTgyLjUgMjRDODIuODY5NyAyMy4yNzI3IDg3LjA3MzYgMjIuNzU3NiA4Ny42ODk3IDIyQzg4LjQ1OTggMjIuNjA2MSA5MCAyNCA5MCAyNC43MjczQzkwIDI1LjQ1NDUgODkuMDc1OCAyNy40NTQ1IDg4LjYxMzggMjguMzYzNkw4NS4zNzkyIDMyQzg0LjkxNzIgMzEuNjk3IDgyLjQyMTQgMzIuMjcyNyA4Mi4wNTE3IDMxLjU0NTVDODEuNTg5NyAzMC42MzY0IDgyLjAzNzkgMjQuOTA5MSA4Mi41IDI0WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTkyLjY0MyA0NkM5My4wMTI2IDQ1LjI3MjcgOTcuMjE2NSA0NC43NTc2IDk3LjgzMjYgNDRDOTguNjAyNyA0NC42MDYxIDEwMC4xNDMgNDYgMTAwLjE0MyA0Ni43MjczQzEwMC4xNDMgNDcuNDU0NSA5OS4yMTg4IDQ5LjQ1NDUgOTguNzU2NyA1MC4zNjM2TDk1LjUyMjIgNTRDOTUuMDYwMSA1My42OTcgOTEuODcwMSA1NS43MjczIDkxLjUwMDUgNTVDOTEuMDM4NCA1NC4wOTA5IDkyLjE4MDkgNDYuOTA5MSA5Mi42NDMgNDZaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBkPSJNMTM1LjI1MSA1NEMxMzUuNjIgNTMuMjcyNyAxMzkuODI0IDUyLjc1NzYgMTQwLjQ0IDUyQzE0MS4yMTEgNTIuNjA2MSAxNDEgNTMuMjcyNyAxNDEgNTRDMTQxIDU0LjcyNzMgMTQwLjQ2MyA1NS41OTA5IDE0MCA1Ni41TDEzOC4xMyA2MkMxMzcuNjY4IDYxLjY5NyAxMzUuNjIxIDYxLjcyNzMgMTM1LjI1MSA2MUMxMzQuNzg5IDYwLjA5MDkgMTM0Ljc4OSA1NC45MDkxIDEzNS4yNTEgNTRaIiBmaWxsPSJ3aGl0ZSIvPgo8cGF0aCBkPSJNMTM2IDk2QzEzNS42IDk2IDEzMi41IDk2LjMzMzMgMTMxIDk2LjVDMTMxLjMzMyA5Ny42NjY3IDEzMiAxMDAuMSAxMzIgMTAwLjVDMTMyIDEwMC45IDEzMy42NjcgMTAzIDEzNC41IDEwNEwxMzggMTA2QzEzOC4xNjcgMTA1LjUgMTM4LjUgMTA0LjQgMTM4LjUgMTA0VjEwMC41Vjk2LjVDMTM3LjgzMyA5Ni4zMzMzIDEzNi40IDk2IDEzNiA5NloiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggZD0iTTEwMS4zNjUgMTI2Ljg1QzEwMS4wOTYgMTI3LjE0NiA5Ny44ODcgMTMwLjc3OSA5Ny4wMDEgMTMyQzk4LjA4ODMgMTMyLjUzOSA5Ny43MDUxIDEzOC4yMzEgOTguMDAxIDEzOC41Qzk4LjI5NjkgMTM4Ljc2OSAxMDMuNzAxIDEzOS45NDQgMTA1LjAwMSAxNDBMMTE1LjAwMSAxMzZDMTE0Ljc0MyAxMzUuNTQxIDEwOS4yNjIgMTMwLjY1MiAxMDguOTY2IDEzMC4zODNMMTA2LjM3NiAxMjguMDI4TDEwMy40MTcgMTI1LjMzN0MxMDIuODQ1IDEyNS43MTggMTAxLjYzNCAxMjYuNTU0IDEwMS4zNjUgMTI2Ljg1WiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBkPSJNOTUuNTMwMyA3LjE4MDkxQzk3LjA3NDYgNS4yNTA0MyA5OS44MDA5IDQuMTAzNDcgMTAyLjM1NCA0Ljg3MTM0QzEwNC42NTkgNS41NjE5OSAxMDYuMTgyIDcuNTY3OTkgMTA2LjkxMiA5LjUxNTg3QzEwNi45NzYgOS42ODY1NCAxMDcuMDM1IDkuODU4MTggMTA3LjA5IDEwLjAzMDVDMTA4LjE0OCA5LjM0MDU2IDEwOS4zNyA4LjkyMDMgMTEwLjU1MSA4LjgwNjg4QzExMi44NCA4LjU4NzIxIDExNS4xNzYgOS41NjU2NCAxMTYuNjQzIDExLjM0MTFIMTE2LjY0NEMxMTcuODkgMTIuODUwOCAxMTguNDAyIDE0Ljc0MTkgMTE4Ljc0MiAxNi4zNTM4TDExOC44NzkgMTcuMDI1NkMxMjEuMzQ2IDI5LjQzNzQgMTIyLjUxIDQ0LjU1MTMgMTIyLjI3NSA1Ny43NTgxQzEyNS4yMTUgNTQuMTk4MiAxMjkuMDA0IDUxLjM1MzkgMTMzLjI2MyA0OS42MTc0VjQ5LjYxNjVDMTM0LjM0MSA0OS4xNzczIDEzNS42NTIgNDguNzk3OCAxMzYuOTY0IDQ4Ljc2ODhDMTM4LjI4OSA0OC43Mzk2IDEzOS43NTIgNDkuMDcyOCAxNDAuODgyIDUwLjIyMTlMMTQwLjg4MyA1MC4yMjI5QzE0Mi4zMjEgNTEuNjg4OCAxNDIuNTA1IDUzLjgyNDcgMTQyLjE0MyA1NS40NjQxQzE0MS43ODQgNTcuMDg2NSAxNDAuOTE4IDU4LjUwMiAxNDAuMjQ5IDU5LjYzNUMxMzYuNDA5IDY2LjE0NjkgMTMzLjA2NSA3Mi45MjMxIDEzMS42MzQgODAuMTcwMkMxMzAuNjQ3IDg1LjE2MzYgMTMwLjY1NCA5MC4zOTgzIDEzMS45NTEgOTUuMTgwOUMxMzMuMDYgOTQuNjc1NCAxMzQuMjg1IDk0LjQ0NyAxMzUuNDk3IDk0LjUwMzJDMTM1LjQ5OCA5NC41MDIyIDEzNS40OTkgOTQuNTAxMiAxMzUuNSA5NC41MDAyQzEzNi41IDk0LjUwMDIgMTM5LjAwMSA5NC45OTk5IDEzOS41NTYgOTUuNDMyOUwxNzQuNDM3IDEyOS45QzE3NS4wMjYgMTMwLjQ4MiAxNzUuMDMxIDEzMS40MzEgMTc0LjQ0OSAxMzIuMDIxQzE3My44NjcgMTMyLjYxIDE3Mi45MTcgMTMyLjYxNiAxNzIuMzI4IDEzMi4wMzNMMTM5LjQxOSA5OS41MTY4QzE0MC4zNCAxMDUuMTQ4IDEzOC45NzEgMTExLjAzNiAxMzYuODAyIDExNi4xMTJDMTMzLjU0NyAxMjMuNzMxIDEyOC4yODEgMTMwLjU5MyAxMjEuMzY5IDEzNS4yMDJDMTE1LjQzNiAxMzkuMTU5IDEwOC4yNzQgMTQxLjM3MyAxMDEuMTM1IDE0MS4xMTlMMTI3LjY0OCAxNjkuMjhDMTI4LjIxNiAxNjkuODgzIDEyOC4xODcgMTcwLjgzMiAxMjcuNTg0IDE3MS40QzEyNi45ODEgMTcxLjk2NyAxMjYuMDMyIDE3MS45MzggMTI1LjQ2NCAxNzEuMzM1TDk2LjkwODIgMTQxLjAwNkM5Ni43NjggMTQwLjgzMiA5Ni42MDYgMTQwLjQyOCA5Ni40NzY2IDEzOS45NTJMOTYuNDI3NyAxMzkuODE2Qzk1LjI3NjUgMTM2LjYwMiA5NS41NjcgMTMzLjA3MiA5Ni44NTc0IDEzMC4wMjhDOTcuOTM0NiAxMjcuNDg3IDk5LjYwODQgMTI1LjMwNCAxMDEuNDkyIDEyMy40NDRDOTkuNDI4NyAxMjEuMjAyIDk3LjQzMzcgMTE4LjkxMiA5NS41MjY0IDExNi41OTdDOTUuNDczIDExNi43IDk1LjQyMjMgMTE2LjgwNCA5NS4zNjgyIDExNi45MDZDOTEuMDg4NSAxMjUuMDA1IDg0LjYzNTkgMTMyLjQyNyA3Ni45NTkgMTM3LjQ5MUw3OS44MDQ3IDEzOS44NDRDODAuODUzOCAxNDAuNzExIDgxLjAxNjkgMTQyLjI1OCA4MC4xNzA5IDE0My4zMjRMNzMuNDA4MiAxNTEuODQ1TDc3LjA4MDEgMTU0Ljk0OEM3OC4xMzM3IDE1NS44MzkgNzguMjY3IDE1Ny40MTQgNzcuMzc3OSAxNTguNDY5TDYzLjU0MyAxNzQuODgyQzYzLjAwOTEgMTc1LjUxNSA2Mi4wNjMgMTc1LjU5NiA2MS40Mjk3IDE3NS4wNjNDNjAuNzk2NCAxNzQuNTI5IDYwLjcxNTUgMTczLjU4MiA2MS4yNDkgMTcyLjk0OEw3NC43NjE3IDE1Ni45MTdMNzEuMTAxNiAxNTMuODIzQzcwLjk1ODQgMTUzLjcwMiA3MC44MzQ2IDE1My41NjcgNzAuNzI1NiAxNTMuNDIzQzcwLjYwMzggMTUzLjM2OSA3MC40ODU5IDE1My4zMDEgNzAuMzc3OSAxNTMuMjEyTDQxLjA0ODggMTI5LjE2QzQwLjQwODYgMTI4LjYzNSA0MC4zMTQ5IDEyNy42OSA0MC44Mzk4IDEyNy4wNDlDNDEuMzY1MSAxMjYuNDA5IDQyLjMxMDYgMTI2LjMxNSA0Mi45NTEyIDEyNi44NEw3MS4xMDA2IDE0OS45MjZMNzcuNTE1NiAxNDEuODQzTDczLjU2MDUgMTM4LjU3M0M3My40ODA5IDEzOC41MiA3My40MDYgMTM4LjQ1OCA3My4zMzY5IDEzOC4zODlMMzguNTU2NiAxMDkuNjQxTDMyLjMzNjkgMTE3LjU4NkMzMS40NDggMTE4LjcyMSAyOS43ODU3IDExOC44NzIgMjguNzA4IDExNy45MTRMMjYuMTM2NyAxMTUuNjI4TDcuMTMxODQgMTM3LjQ4NUM2LjU4ODE5IDEzOC4xMDkgNS42NDA1NiAxMzguMTc1IDUuMDE1NjIgMTM3LjYzMkM0LjM5MDYzIDEzNy4wODkgNC4zMjQ5NSAxMzYuMTQxIDQuODY4MTYgMTM1LjUxNkwyNC4yMDUxIDExMy4yNzlMMjQuMzgzOCAxMTMuMDkzQzI1LjMxNSAxMTIuMjIgMjYuNzc3IDExMi4xODQgMjcuNzUyIDExMy4wNUwzMC4zMDI3IDExNS4zMTdMMzYuNTEwNyAxMDcuMzg4TDM2LjY4MTYgMTA3LjE5MkMzNy4yODk3IDEwNi41NjEgMzguMTY2NyAxMDYuMzEzIDM4Ljk4NTQgMTA2LjQ4MkM0NS45NjQgOTAuNzQzMyA1MC41MzA0IDczLjkwMzkgNTIuNDYgNTYuNzU2MUM1Mi44MzcgNTMuNDA2IDUzLjU1MDggNDkuMTA4OCA1NC43MjU2IDQ1LjQzNDhDNTUuMzEyIDQzLjYwMDkgNTYuMDMyOSA0MS44NTg1IDU2LjkyMzggNDAuNDUyNEM1Ny42MjU2IDM5LjM0NDkgNTguNTA1MSAzOC4zMzM0IDU5LjYwODQgMzcuNzA4M0M1OS42NjQzIDM3LjQyMTEgNTkuNzI0OCAzNy4xMzQ0IDU5Ljc4ODEgMzYuODQ3OUM1OS43OTg4IDM2Ljc4NjMgNTkuODEwOCAzNi43MjUgNTkuODI5MSAzNi42NjUzQzYwLjM2MjcgMzQuMzE1NSA2MS4xNjY1IDMyLjAwMDQgNjIuNTA1OSAyOS44NTA4TDYyLjUwNjggMjkuODQ5OUM2Mi45NDcgMjkuMTQ0OSA2My41NjcyIDI4LjM0ODQgNjQuMzUzNSAyNy43NjM5QzY1LjE0OTYgMjcuMTcyNCA2Ni4yNTk4IDI2LjcwMjEgNjcuNTM2MSAyNy4wMDMyTDY3LjUzNTIgMjcuMDA0MkM2Ny44NTMxIDI3LjA3ODkgNjguMTM4OCAyNy4xOTE2IDY4LjM5NjUgMjcuMzMwM0M2OC42MTEgMjYuMTcyMyA2OC44NzczIDI1LjAxMDcgNjkuMTkxNCAyMy44MTk2VjIzLjgxODZDNjkuNTc2MiAyMi4zNjQgNzAuMDc2MSAyMC43Nzc5IDcwLjk0OTIgMTkuMzM2MkM3MS44MjUzIDE3Ljg4OTUgNzMuMTQ1IDE2LjUyNTcgNzQuODk0NSAxNS44NDY5Qzc2LjY0MzcgMTUuMTY4NSA3OC44NDg1IDE1LjI2MDYgODAuNDkzMiAxNi41MzU0TDgwLjcwOSAxNi43MTIyQzgxLjc1OSAxNy42MjA0IDgyLjM1ODUgMTguODcyNCA4Mi42NTcyIDIwLjAzNjRDODIuNzY3NCAyMC40NjU5IDgyLjg0MDggMjAuODk4MSA4Mi44OTI2IDIxLjMyMzVDODMuMzM1MiAyMS4xMyA4My44MDU2IDIwLjk4OTMgODQuMjg3MSAyMC45MDM2Qzg0LjQwNTEgMTkuMDQ0OCA4NC45NTg4IDE3LjIzMzUgODUuNDA3MiAxNS43NDQ0Qzg2LjA5MjEgMTMuNDcwNCA4Ny45NTUgMTEuMDQ2NyA5MC43MzczIDEwLjY2MjRWMTAuNjYzM0M5MS44MDEyIDEwLjUxNjIgOTIuODA4MyAxMC42OTAzIDkzLjcxNjggMTEuMDc5M0M5NC4wMjI0IDkuNjM3NzMgOTQuNjY1NSA4LjI2MjA0IDk1LjUzMDMgNy4xODA5MVpNMTAzLjU0NSAxMjUuNjMyQzEwMS44ODQgMTI3LjI4MyAxMDAuNDk1IDEyOS4xMzIgOTkuNjE5MSAxMzEuMTk4Qzk4LjcwMDEgMTMzLjM2NyA5OC40NDY2IDEzNS43NjMgOTguOTk0MSAxMzcuOTVDMTA0LjA3MiAxMzguNTQ5IDEwOS4yOTEgMTM3LjcwNSAxMTQuMDcyIDEzNS43MTZDMTEwLjQ1NSAxMzIuNTYxIDEwNi45MiAxMjkuMTY5IDEwMy41NDUgMTI1LjYzMlpNNzguNzE3OCAxOC45NTkyQzc4Ljk1MzEgMjAuODE1NiA3OC44MiAyMi43MTg4IDc4LjMxODQgMjQuNTIxN0w3OC4xNjMxIDI1LjA0MTNDNzcuODA2NyAyNi4xNDg2IDc3LjI3MjQgMjcuMzIzNSA3Ni40MDkyIDI4LjMxNTdDNzUuNTQ2NyAyOS4zMDY4IDc0LjMxMDcgMzAuMTM1MyA3Mi44NDg2IDMwLjMzOTFDNzIuMjQyOSAzMC40MjM1IDcxLjYwMzYgMzAuMzg2OCA3MC45ODgzIDMwLjIyNjhDNzAuODIzMSAzMS42MjMgNzAuNzQyNiAzMy4wMzU2IDcwLjc0OSAzNC41MjA4QzcwLjc0OTMgMzQuNTgyIDcwLjc0MzIgMzQuNjQyMSA3MC43MzYzIDM0LjcwMTRDNzAuNjY5OCA0NC4yNDEgNjkuNTkzNyA1My43NzMgNjcuNTMwMyA2My4wODAzQzY3LjM1MDcgNjMuODg4OCA2Ni41NDg4IDY0LjM5OTIgNjUuNzQwMiA2NC4yMkM2NC45MzIgNjQuMDQwNCA2NC40MjE4IDYzLjIzOTIgNjQuNjAwNiA2Mi40MzA5QzY2LjQ4OTYgNTMuOTEwMiA2Ny41MzQgNDUuMTk2MSA2Ny43MTI5IDM2LjQ2NDFDNjcuMTQ2NiAzNy42OTg4IDY2LjE2MzEgMzkuMDY3NSA2NC41NTk2IDM5LjYyMTNDNjMuNzY5OCAzOS44OTQgNjIuOTk3IDM5LjkxMTkgNjIuMzAwOCAzOS43MjY4QzYyLjI4MDIgMzkuODU4NCA2Mi4yNTk5IDM5Ljk5MDggNjIuMjQwMiA0MC4xMjMzQzYyLjAwMjIgNDEuNzI3NSA2MS44MzY2IDQzLjM2MjQgNjEuNjU2MiA0NS4wNDgxQzYxLjQ3NzQgNDYuNzE5NyA2MS4yODQ2IDQ4LjQzNDQgNjAuOTk0MSA1MC4xMjgyQzYwLjg1MzggNTAuOTQ0MyA2MC4wNzggNTEuNDkyOCA1OS4yNjE3IDUxLjM1MjhDNTguNDQ1NyA1MS4yMTI1IDU3Ljg5NzMgNTAuNDM2NSA1OC4wMzcxIDQ5LjYyMDRDNTguMzA5OCA0OC4wMyA1OC40OTQgNDYuNDAwMyA1OC42NzI5IDQ0LjcyODhDNTguNzI4MiA0NC4yMTE1IDU4Ljc4NTggNDMuNjg5MiA1OC44NDI4IDQzLjE2NDNDNTguMzg1OSA0NC4wODI2IDU3Ljk2MzQgNDUuMTU5MSA1Ny41ODMgNDYuMzQ4OUM1Ni40OTI3IDQ5Ljc1ODggNTUuODA3NSA1My44MzgzIDU1LjQ0MTQgNTcuMDkxMUM1My40NTc2IDc0LjcyMDkgNDguNzMzMSA5Mi4wMjg2IDQxLjUwNjggMTA4LjE4OEw3NC41MzMyIDEzNS40ODdDODIuMDgyNyAxMzAuNzI4IDg4LjUwMTggMTIzLjQ3OSA5Mi43MTU4IDExNS41MDVDOTcuMDYwMiAxMDcuMjg0IDk4LjYxNzIgOTcuNjczOSA5OC45NTUxIDg4LjEzNkw5OS43OTY5IDY0LjM5NThDOTkuOTUzMyA1OS45NjExIDEwMC4wOTkgNTUuNjI4NyA5OS42MjAxIDUxLjM4NkM5OS4yMTMxIDUyLjA3MzcgOTguNzIxNiA1Mi43NTA1IDk4LjE3MTkgNTMuNDM3N0M5Ny4wNDQzIDU0Ljg0NzEgOTUuNjAxMyA1NS45OTA4IDk0LjQ1NjEgNTYuNjcwMkM5My42ODA4IDU3LjEzIDkyLjY0MTIgNTcuMzY4MiA5MS42Mzc3IDU3LjIyOTdDOTEuMTk5OSA1OS43NDY3IDkwLjcxMzUgNjIuMjQ4OCA5MC4yMDAyIDY0LjcyOTdWNjQuNzMwN0M4OS4xODQ0IDY5LjYzNTYgODguMDY2IDc0LjUxOTQgODYuODQ4NiA3OS4zNzYyQzg2LjY0NzEgODAuMTc5NiA4NS44MzE4IDgwLjY2ODQgODUuMDI4MyA4MC40NjdDODQuMjI1MyA4MC4yNjU1IDgzLjczNzYgNzkuNDUwOSA4My45Mzg1IDc4LjY0NzdDODUuMTQ1OCA3My44MzA2IDg2LjI1NDMgNjguOTg2NSA4Ny4yNjE3IDY0LjEyMjNDODcuODk5NyA2MS4wMzg4IDg4LjQ5MTIgNTcuOTQ2OSA4OC45OTQxIDU0Ljg1MjhDODkuMDAwNiA1NC43ODQ3IDg5LjAxMTcgNTQuNzE3MyA4OS4wMjczIDU0LjY1MDZDODkuMzcwMSA1Mi41MjQ1IDg5LjY3MTIgNTAuMzk3NCA4OS45MTAyIDQ4LjI2OThDODkuODc1MyA0OC4wMzgxIDg5Ljg5MzggNDcuNzk0NyA4OS45NzU2IDQ3LjU1NzlDODkuOTgwOSA0Ny41NDI1IDg5Ljk4NjggNDcuNTI3MyA4OS45OTIyIDQ3LjUxMkM5MC41NDA2IDQyLjMxNTQgOTAuNzIxOSAzNy4xMTk3IDkwLjMwMTggMzEuOTQ0NkM5MC4yMzQ2IDMxLjExNzkgOTAuMTQ5MiAzMC4zMjY4IDkwLjAyMjUgMjkuNTc0NUM4OS42OTk5IDMwLjM5ODUgODkuMjIyMyAzMS4xODYyIDg4LjYwNzQgMzEuOTIxMUM4Ny45MTUzIDMyLjc0ODYgODYuOTc1MSAzMy41NzA1IDg1LjY5MDQgMzQuMDY1N0M4NC43MzgzIDM0LjQzMjYgODMuNTQ3NSAzNC42MDU1IDgyLjQxODkgMzQuNDI4QzgyLjEyMDMgMzcuNjI5OSA4MS43MzY2IDQxLjA1OTYgODEuMzIzMiA0NC40NjYxQzgwLjg0MzggNDguNDE2NyA4MC4zMjI3IDUyLjM2MzcgNzkuODQ4NiA1NS45MjdDNzkuMzczOSA1OS40OTUzIDc4Ljk0NjYgNjIuNjcwMyA3OC42NTE0IDY1LjA5NTlDNzguNTUxMiA2NS45MTgxIDc3LjgwMzYgNjYuNTA0NCA3Ni45ODE0IDY2LjQwNDVDNzYuMTU5MiA2Ni4zMDQ0IDc1LjU3MzggNjUuNTU1OSA3NS42NzM4IDY0LjczMzZDNzUuOTcxNyA2Mi4yODY2IDc2LjQwMTggNTkuMDg4NSA3Ni44NzUgNTUuNTMxNUM3Ny4zNDg5IDUxLjk2OTEgNzcuODY3NiA0OC4wMzY5IDc4LjM0NDcgNDQuMTA0N0M3OS4yMjcxIDM2LjgzMzEgNzkuOTU0MiAyOS42NDg1IDgwLjAxNDYgMjQuODEzN0M4MC4wMTM5IDI0Ljc4MjkgODAuMDE1NCAyNC43NTIgODAuMDE2NiAyNC43MjA5QzgwLjAyMDcgMjQuMzM5MSA4MC4wMjIyIDIzLjk3MjIgODAuMDE3NiAyMy42MjEzTDc5Ljk5OSAyMi44NDAxQzc5Ljk3MjYgMjIuMDg2OSA3OS45MTI5IDIxLjQxMzUgNzkuNzUxIDIwLjc4MjVDNzkuNTQ3IDE5Ljk4NzYgNzkuMTgxNiAxOS4zNDgzIDc4LjcxNzggMTguOTU5MlpNMTAxLjQ5MiA3Ljc0MzQxQzEwMC4zMDcgNy4zODY2MSA5OC43ODk2IDcuOTA5MTUgOTcuODczIDkuMDU0OTNDOTYuOTU2OSAxMC4yMDAzIDk2LjQyNzcgMTEuODUyMSA5Ni41MzIyIDEzLjI3MjdDOTYuOTU5MSAxMy44MDI4IDk3LjMxMjggMTQuMzc0MiA5Ny41NzkxIDE0Ljk1MDRDOTguNjgyOCAxNy4zMzg5IDk4LjcyMjIgMjAuMDA3OSA5OC43NTc4IDIyLjIyMTlMOTguNzg1MiAyNC44NTc3Qzk4Ljc5OTcgMjcuNTM5NCA5OC43Nzg4IDMwLjM0MzkgOTguNzU3OCAzMy4xMzVDOTguNzMxMyAzNi42NjIzIDk4LjcwNzYgNDAuMTY5MiA5OC43NTIgNDMuNDE5MkM5OS40MjQyIDQzLjczMTEgMTAwLjA0MiA0NC4xNjg4IDEwMC41NTQgNDQuNzM2NkwxMDAuNjk5IDQ0LjkwNDVDMTAxLjg0MyA0Ni4yODY3IDEwMi4xODEgNDguMDQ4NSAxMDIuMzgzIDQ5LjM4NUwxMDIuNTE2IDUwLjMzNDJDMTAzLjA0NiA1NC40NTA5IDEwMi45ODkgNTguNjAyMSAxMDIuODU4IDYyLjY0NDhMMTAyLjc5NSA2NC41MDIyTDEwMS45NTMgODguMjQyNEMxMDEuNjUgOTYuNzg3OCAxMDAuMzg3IDEwNS42MjMgOTYuOTUwMiAxMTMuNTk1QzEwMi45MjYgMTIwLjk4NCAxMDkuODM2IDEyOC4xNDUgMTE3LjAzMiAxMzQuMzA4QzExNy45NDYgMTMzLjgxNiAxMTguODQgMTMzLjI4MyAxMTkuNzA0IDEzMi43MDZDMTI2LjA2NCAxMjguNDY1IDEzMC45ODMgMTIyLjA5NSAxMzQuMDQzIDExNC45MzNDMTM1LjE1MiAxMTIuMzM4IDEzNS45OTYgMTA5LjYxMSAxMzYuNDE1IDEwNi44ODhDMTM1LjcwOSAxMDYuNTE2IDEzNS4wMDUgMTA2LjAzOSAxMzQuMzc1IDEwNS41MjdDMTMzLjQyNiAxMDQuNzU0IDEzMi41MSAxMDMuODAyIDEzMS45MzggMTAyLjg0VjEwMi44MzlDMTMxLjA4IDEwMS4zOTggMTMwLjM3NSA5OS44ODcgMTI5LjgwNyA5OC4zMjkzQzEyOS42ODUgOTguMTM1OCAxMjkuNjExIDk3LjkyMiAxMjkuNTg2IDk3LjcwMzRDMTI3LjYyNCA5MS45MTM3IDEyNy41MiA4NS41MTYgMTI4LjY5MSA3OS41ODgxQzEyOS43OSA3NC4wMjg1IDEzMS45MjkgNjguNzkwNiAxMzQuNDg5IDYzLjgzMjNDMTM0LjAxMyA2Mi44ODMxIDEzMy40NzggNjEuNzIxNCAxMzMuMTU1IDYwLjUyMTdDMTMyLjc5NyA1OS4xOTE4IDEzMi42MzEgNTcuNTc5NyAxMzMuMzI3IDU2LjEwNjdMMTMzLjMyOCA1Ni4xMDQ3QzEzNC4xNDUgNTQuMzgzIDEzNS41MzIgNTIuODkzOSAxMzcuMjUxIDUxLjc2ODhDMTM3LjE3OSA1MS43NjY2IDEzNy4xMDUgNTEuNzY2MSAxMzcuMDI5IDUxLjc2NzhDMTM2LjMxNyA1MS43ODM2IDEzNS41MTQgNTEuOTc1MSAxMzQuNzI5IDUyLjI2NDlMMTM0LjM5NSA1Mi4zOTQ4QzEyOC4xODUgNTQuOTI2NiAxMjMuMDYxIDYwLjEzMjUgMTIwLjU3MyA2Ni40NDg1QzEyMC4yNjkgNjcuMjE4OCAxMTkuMzk4IDY3LjU5NzcgMTE4LjYyOCA2Ny4yOTQyQzExNy44NTcgNjYuOTkwNiAxMTcuNDc5IDY2LjExOTUgMTE3Ljc4MiA2NS4zNDg5QzExOC4xNzQgNjQuMzU1MSAxMTguNjI0IDYzLjM4NjEgMTE5LjEyNyA2Mi40NDY1QzExOS43NzUgNDguNDMyMiAxMTguNjU4IDMxLjMwNzIgMTE1LjkzNyAxNy42MTE2QzExNS41NzMgMTUuNzg5NiAxMTUuMjA1IDE0LjMxMTkgMTE0LjMyOSAxMy4yNTEyQzExMy40OTEgMTIuMjM2IDExMi4xMjUgMTEuNjY5OSAxMTAuODM4IDExLjc5MzJDMTA5LjYwMiAxMS45MTIgMTA4LjM4NyAxMi41NzM2IDEwNy43MTYgMTMuNDgyN0MxMDcuNzI4IDEzLjYyNDUgMTA3Ljc0IDEzLjc2NTcgMTA3Ljc1IDEzLjkwNTVMMTA3LjgyOSAxNS4yNzY2VjE1LjI3ODZDMTA4LjQyNSAyNy4yNTI2IDEwOC43MDUgMzkuMjQzNCAxMDguNjYzIDUxLjIzMzZDMTA4LjY2IDUyLjA2MTcgMTA3Ljk4NSA1Mi43MzA2IDEwNy4xNTcgNTIuNzI3OEMxMDYuMzI5IDUyLjcyNDcgMTA1LjY2IDUyLjA1MSAxMDUuNjYzIDUxLjIyMjlDMTA1LjcwNSAzOS4yODY3IDEwNS40MjYgMjcuMzQ5OCAxMDQuODMzIDE1LjQyOUwxMDQuNzU1IDE0LjA5NjlDMTA0LjY2MiAxMi44MDc4IDEwNC41MDUgMTEuNjQxNyAxMDQuMTAzIDEwLjU2ODZDMTAzLjU3MSA5LjE0OTE0IDEwMi41OTQgOC4wNzQyOCAxMDEuNDk0IDcuNzQ0MzhMMTAxLjQ5MiA3Ljc0MzQxWk0xMzUuODc0IDk3LjU1MkMxMzQuODYyIDk3LjM4OTYgMTMzLjggOTcuNTY4NyAxMzIuOTEzIDk4LjA1MUMxMzMuMzY1IDk5LjE3NDkgMTMzLjg5NiAxMDAuMjY0IDEzNC41MTYgMTAxLjMwNkwxMzQuNjUzIDEwMS41MjFDMTM1LjAwOCAxMDIuMDM2IDEzNS41NzkgMTAyLjYzOSAxMzYuMjY4IDEwMy4xOTlDMTM2LjQxMyAxMDMuMzE3IDEzNi41NiAxMDMuNDI4IDEzNi43MDUgMTAzLjUzNEMxMzYuNzM2IDEwMS40ODYgMTM2LjQ4NCA5OS40NzE3IDEzNS44NzQgOTcuNTUyWk0xMzkuMzA1IDU0LjAyMjdDMTM3Ljc4IDU0LjkxOTEgMTM2LjY0MyA1Ni4xMTc2IDEzNi4wMzggNTcuMzkwOUMxMzUuNzg4IDU3LjkyMDggMTM1Ljc3IDU4LjY5MzYgMTM2LjA1MyA1OS43NDI0QzEzNi4xMiA1OS45OTEyIDEzNi4yIDYwLjI0MjYgMTM2LjI5IDYwLjQ5NDRDMTM2Ljc0MiA1OS42OTI0IDEzNy4yMDEgNTguODk3OCAxMzcuNjY1IDU4LjExMDZMMTM4LjE4MiA1Ny4yMjQ5QzEzOC42NjQgNTYuMzc1MyAxMzkuMDM3IDU1LjYxNzYgMTM5LjIxNCA1NC44MTY3QzEzOS4yNzQgNTQuNTQzMyAxMzkuMzAyIDU0LjI3NjIgMTM5LjMwNSA1NC4wMjI3Wk05Ny42MzU3IDQ2LjIxMjJDOTYuOTYwNSA0NS44NDk0IDk2LjEwNDggNDUuNzQyIDk1LjMyNzEgNDUuOTc1OEM5NC4zMDk4IDQ2LjI4MTggOTMuNDA3NyA0Ny4xMzUzIDkyLjkzMzYgNDguMjI2OEM5Mi43MTM0IDUwLjI0NzQgOTIuNDM5OSA1Mi4yNjE1IDkyLjEyNzkgNTQuMjY2OEM5Mi4zOTg0IDU0LjI5MjEgOTIuNjk3NSA1NC4yMjU1IDkyLjkyNTggNTQuMDkwMUM5My44MDM2IDUzLjU2OTQgOTQuOTU3IDUyLjY1MjggOTUuODI5MSA1MS41NjI3Qzk2Ljc5NTcgNTAuMzU0NSA5Ny4zNTA4IDQ5LjQ1NTYgOTcuNjEzMyA0OC42MjUyQzk3LjgzNjIgNDcuOTE5NiA5Ny44NzIgNDcuMTc4IDk3LjYzNTcgNDYuMjEyMlpNOTEuMTQ4NCAxMy42MzVIOTEuMTQ3NUM4OS45NDY0IDEzLjgwMTIgODguNzY4NyAxNC45ODc5IDg4LjI4MDMgMTYuNjA5NkM4Ny43OTgyIDE4LjIxMDQgODcuMzYzNCAxOS43MDc0IDg3LjI3ODMgMjEuMTA3N0M4OS40MzYzIDIxLjgxMzIgOTEuMDI3NiAyMy42MTAxIDkxLjkwNDMgMjUuNDY1MUM5Mi44NjY2IDI3LjUwMTcgOTMuMTMxOCAyOS43MjgzIDkzLjI5MiAzMS43MDE0QzkzLjYxMzYgMzUuNjYyNiA5My41OTQ4IDM5LjYyMjUgOTMuMzM5OCA0My41NjQ3QzkzLjY5NTIgNDMuMzc2OSA5NC4wNzAzIDQzLjIyMDkgOTQuNDYyOSA0My4xMDI4Qzk0Ljg3ODUgNDIuOTc3OCA5NS4zMDk2IDQyLjkwMjQgOTUuNzQ1MSA0Mi44NzEzQzk1LjcxMDcgMzkuNzUwMyA5NS43MzI5IDM2LjQyMTcgOTUuNzU3OCAzMy4xMTE2Qzk1Ljc3ODkgMzAuMzE0NCA5NS43OTk1IDI3LjUyOTggOTUuNzg1MiAyNC44NzYyTDk1Ljc1NzggMjIuMjcwOEM5NS43MjA0IDE5Ljk0ODkgOTUuNjQ5OSAxNy45Mjg0IDk0Ljg1NTUgMTYuMjA5MkM5NC4wNjU1IDE0LjQ5OTcgOTIuNDY5NCAxMy40NTIzIDkxLjE0ODQgMTMuNjM1Wk02NS41NDk4IDMwLjc0ODNDNjUuMzc1NSAzMC45NTU1IDY1LjIwNjQgMzEuMTg5NiA2NS4wNTA4IDMxLjQzODdDNjQuMDM4MSAzMy4wNjQ1IDYzLjM2ODQgMzQuODQyMyA2Mi44OTI2IDM2Ljc0NzNDNjIuOTI2NCAzNi43NjkgNjIuOTU5OCAzNi43ODY3IDYyLjk5MjIgMzYuOEM2My4xMTYyIDM2Ljg1MTIgNjMuMzA1NyAzNi44ODA1IDYzLjU4MTEgMzYuNzg1NEM2NC4xNDk1IDM2LjU4ODYgNjQuNzE4MyAzNS45MzQ5IDY1LjEyMjEgMzQuODkxOEw2NS4xMjMgMzQuODkwOUM2NS42MjkxIDMzLjU4NTQgNjUuNzY5MSAzMi4xMzQ5IDY1LjU0OTggMzAuNzQ4M1pNODUuOTk0MSAyMy44NjU1Qzg1LjM2OTkgMjMuNzM0OSA4NC42NDI3IDIzLjgxODEgODQuMDM5MSAyNC4wOTY5QzgzLjUxNzkgMjQuMzM3OCA4My4xNzY0IDI0LjY3NjcgODMuMDA5OCAyNS4wNDkxQzgyLjk3OTUgMjYuOTQyNyA4Mi44NTggMjkuMTQ4MyA4Mi42Njg5IDMxLjU0MzJDODMuMjkzNCAzMS42NzcgODQuMDkxNCAzMS42MDc2IDg0Ljc1NzggMzEuMzUwOEM4NS41MTQxIDMxLjA1OTMgODYuMDkzMyAzMC41Njk1IDg2LjU2NTQgMzAuMDA1MUw4Ni43Mjg1IDI5LjgwM0M4Ny41MDgxIDI4Ljc5ODggODcuODAwMSAyNy44NDI4IDg3Ljc3MDUgMjYuOTgxN0M4Ny43Mzg3IDI2LjA2IDg3LjMzMDEgMjUuMDI5MSA4Ni4zNTI1IDIzLjk2NTFDODYuMjMzOSAyMy45MjU1IDg2LjExNDcgMjMuODkwNyA4NS45OTQxIDIzLjg2NTVaTTc1LjY1NjIgMTguNzg3NEM3NC44MjUgMTkuMjA0NiA3NC4wODQzIDE5Ljk1MDkgNzMuNTE1NiAyMC44ODk5QzcyLjg3MTIgMjEuOTU0IDcyLjQ1OCAyMy4yMDE5IDcyLjA5MTggMjQuNTg2MkM3MS44NTQ5IDI1LjQ4NDYgNzEuNjQ4MSAyNi4zNjAzIDcxLjQ3MjcgMjcuMjI2OEM3MS43NDc3IDI3LjM1NTIgNzIuMDg1MyAyNy40MTcxIDcyLjQzNDYgMjcuMzY4NEM3My4wMjE0IDI3LjI4NjYgNzMuNjQyIDI2LjkyNTQgNzQuMTQ1NSAyNi4zNDY5Qzc0LjY0ODEgMjUuNzY5MyA3NS4wMjE3IDI1LjAwODQgNzUuMzA2NiAyNC4xMjMzTDc1LjQyODcgMjMuNzE1MUM3NS44NzIxIDIyLjExOTkgNzUuOTQ3IDIwLjQxODcgNzUuNjU2MiAxOC43ODc0WiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBkPSJNMTM5IDIxQzEzNi43MDYgMjEuNTE2MSAxMzAuNjM1IDI4LjM1NDggMTMwIDMzIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xNDQgMjdDMTQxLjcwNiAyNy41MTYxIDEzNS42MzUgMzQuMzU0OCAxMzUgMzkiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2U9IiMwMDJENUUiLz4KPHBhdGggZD0iTTQ1IDE5QzQ3LjI5NDEgMTkuNTE2MSA1My4zNjQ3IDI2LjM1NDggNTQgMzEiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2U9IiMwMDJENUUiLz4KPHBhdGggZD0iTTM3IDI0QzM5LjI5NDEgMjQuNTE2MSA0NS4zNjQ3IDMxLjM1NDggNDYgMzYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2U9IiMwMDJENUUiLz4KPGNpcmNsZSBjeD0iNDQuNjQyMyIgY3k9IjExMC42MjYiIHI9IjIiIHRyYW5zZm9ybT0icm90YXRlKC0yNC4xMDEyIDQ0LjY0MjMgMTEwLjYyNikiIGZpbGw9IiMwMDJENUUiLz4KPGNpcmNsZSBjeD0iNTAuOTM1MyIgY3k9IjExMC4wMDIiIHI9IjIiIHRyYW5zZm9ybT0icm90YXRlKC0yNC4xMDEyIDUwLjkzNTMgMTEwLjAwMikiIGZpbGw9IiMwMDJENUUiLz4KPGNpcmNsZSBjeD0iNTEuNTYwMyIgY3k9IjExNi4yOTUiIHI9IjIiIHRyYW5zZm9ybT0icm90YXRlKC0yNC4xMDEyIDUxLjU2MDMgMTE2LjI5NSkiIGZpbGw9IiMwMDJENUUiLz4KPGNpcmNsZSBjeD0iNTcuNDQ1MSIgY3k9IjExNC43NTgiIHI9IjIiIHRyYW5zZm9ybT0icm90YXRlKC0yNC4xMDEyIDU3LjQ0NTEgMTE0Ljc1OCkiIGZpbGw9IiMwMDJENUUiLz4KPGNpcmNsZSBjeD0iNTguMDcwMSIgY3k9IjEyMS4wNTIiIHI9IjIiIHRyYW5zZm9ybT0icm90YXRlKC0yNC4xMDEyIDU4LjA3MDEgMTIxLjA1MikiIGZpbGw9IiMwMDJENUUiLz4KPGNpcmNsZSBjeD0iNjQuOTg4MSIgY3k9IjEyNi43MjEiIHI9IjIiIHRyYW5zZm9ybT0icm90YXRlKC0yNC4xMDEyIDY0Ljk4ODEgMTI2LjcyMSkiIGZpbGw9IiMwMDJENUUiLz4KPGNpcmNsZSBjeD0iNjQuMzY1IiBjeT0iMTIwLjQyNyIgcj0iMiIgdHJhbnNmb3JtPSJyb3RhdGUoLTI0LjEwMTIgNjQuMzY1IDEyMC40MjcpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjcwLjQ2NDYiIGN5PSIxMjQuMjcxIiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiA3MC40NjQ2IDEyNC4yNzEpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjEyMC42NDIiIGN5PSIxMzEuNjQzIiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiAxMjAuNjQyIDEzMS42NDMpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjEyNS42NDIiIGN5PSIxMjYuNjQzIiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiAxMjUuNjQyIDEyNi42NDMpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjEzMC42NDIiIGN5PSIxMjAuNjQzIiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiAxMzAuNjQyIDEyMC42NDMpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjEzNC42NDIiIGN5PSIxMTMuNjQzIiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiAxMzQuNjQyIDExMy42NDMpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjEyOC42NDIiIGN5PSIxMTQuNjQzIiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiAxMjguNjQyIDExNC42NDMpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjEyNC42NDIiIGN5PSIxMTkuNjQzIiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiAxMjQuNjQyIDExOS42NDMpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjExOS42NDIiIGN5PSIxMjUuNjQzIiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiAxMTkuNjQyIDEyNS42NDMpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9Ijc2Ljk3NDQiIGN5PSIxMjkuMDI3IiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiA3Ni45NzQ0IDEyOS4wMjcpIiBmaWxsPSIjMDAyRDVFIi8+CjxjaXJjbGUgY3g9IjcxLjA4OTYiIGN5PSIxMzAuNTY0IiByPSIyIiB0cmFuc2Zvcm09InJvdGF0ZSgtMjQuMTAxMiA3MS4wODk2IDEzMC41NjQpIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xNTkuODkxIDQ0LjU0NzRDMTYwLjAxOCA0My44MTc1IDE2MC45ODIgNDMuODE3NSAxNjEuMTA5IDQ0LjU0NzRMMTYyLjAyMyA0OS43NzM1QzE2Mi4wNjUgNTAuMDA5NCAxNjIuMjE5IDUwLjIwMzUgMTYyLjQyNyA1MC4yODNMMTY2LjU4NSA1MS44NjUxQzE2Ny4xMzggNTIuMDc1NyAxNjcuMTM4IDUyLjkyNDMgMTY2LjU4NSA1My4xMzQ5TDE2Mi40MjcgNTQuNzE3QzE2Mi4yMTkgNTQuNzk2NSAxNjIuMDY1IDU0Ljk5MDYgMTYyLjAyMyA1NS4yMjY1TDE2MS4xMDkgNjAuNDUyNkMxNjAuOTgyIDYxLjE4MjUgMTYwLjAxOCA2MS4xODI1IDE1OS44OTEgNjAuNDUyNkwxNTguOTc3IDU1LjIyNjVDMTU4LjkzNSA1NC45OTA2IDE1OC43ODEgNTQuNzk2NSAxNTguNTczIDU0LjcxN0wxNTQuNDE1IDUzLjEzNDlDMTUzLjg2MiA1Mi45MjQzIDE1My44NjIgNTIuMDc1NyAxNTQuNDE1IDUxLjg2NTFMMTU4LjU3MyA1MC4yODNDMTU4Ljc4MSA1MC4yMDM1IDE1OC45MzUgNTAuMDA5NCAxNTguOTc3IDQ5Ljc3MzVMMTU5Ljg5MSA0NC41NDc0WiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBkPSJNMjkuODkwNiA3OS41NDc0QzMwLjAxODIgNzguODE3NSAzMC45ODE4IDc4LjgxNzUgMzEuMTA5NCA3OS41NDc0TDMyLjAyMzMgODQuNzczNUMzMi4wNjQ1IDg1LjAwOTQgMzIuMjE4NSA4NS4yMDM1IDMyLjQyNzQgODUuMjgzTDM2LjU4NTEgODYuODY1MUMzNy4xMzgzIDg3LjA3NTcgMzcuMTM4MyA4Ny45MjQzIDM2LjU4NTEgODguMTM0OUwzMi40Mjc0IDg5LjcxN0MzMi4yMTg1IDg5Ljc5NjUgMzIuMDY0NSA4OS45OTA2IDMyLjAyMzMgOTAuMjI2NUwzMS4xMDk0IDk1LjQ1MjZDMzAuOTgxOCA5Ni4xODI1IDMwLjAxODIgOTYuMTgyNSAyOS44OTA2IDk1LjQ1MjZMMjguOTc2NyA5MC4yMjY1QzI4LjkzNTUgODkuOTkwNiAyOC43ODE1IDg5Ljc5NjUgMjguNTcyNiA4OS43MTdMMjQuNDE0OSA4OC4xMzQ5QzIzLjg2MTcgODcuOTI0MyAyMy44NjE3IDg3LjA3NTcgMjQuNDE0OSA4Ni44NjUxTDI4LjU3MjYgODUuMjgzQzI4Ljc4MTUgODUuMjAzNSAyOC45MzU1IDg1LjAwOTQgMjguOTc2NyA4NC43NzM1TDI5Ljg5MDYgNzkuNTQ3NFoiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggb3BhY2l0eT0iMC4xIiBkPSJNMTQ2Ljg5MSA3My41NDc0QzE0Ny4wMTggNzIuODE3NSAxNDcuOTgyIDcyLjgxNzUgMTQ4LjEwOSA3My41NDc0TDE0OS4wMjMgNzguNzczNUMxNDkuMDY1IDc5LjAwOTQgMTQ5LjIxOSA3OS4yMDM1IDE0OS40MjcgNzkuMjgzTDE1My41ODUgODAuODY1MUMxNTQuMTM4IDgxLjA3NTcgMTU0LjEzOCA4MS45MjQzIDE1My41ODUgODIuMTM0OUwxNDkuNDI3IDgzLjcxN0MxNDkuMjE5IDgzLjc5NjUgMTQ5LjA2NSA4My45OTA2IDE0OS4wMjMgODQuMjI2NUwxNDguMTA5IDg5LjQ1MjZDMTQ3Ljk4MiA5MC4xODI1IDE0Ny4wMTggOTAuMTgyNSAxNDYuODkxIDg5LjQ1MjZMMTQ1Ljk3NyA4NC4yMjY1QzE0NS45MzUgODMuOTkwNiAxNDUuNzgxIDgzLjc5NjUgMTQ1LjU3MyA4My43MTdMMTQxLjQxNSA4Mi4xMzQ5QzE0MC44NjIgODEuOTI0MyAxNDAuODYyIDgxLjA3NTcgMTQxLjQxNSA4MC44NjUxTDE0NS41NzMgNzkuMjgzQzE0NS43ODEgNzkuMjAzNSAxNDUuOTM1IDc5LjAwOTQgMTQ1Ljk3NyA3OC43NzM1TDE0Ni44OTEgNzMuNTQ3NFoiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggb3BhY2l0eT0iMC4xIiBkPSJNMzIuODkwNiA0My41NDc0QzMzLjAxODIgNDIuODE3NSAzMy45ODE4IDQyLjgxNzUgMzQuMTA5NCA0My41NDc0TDM1LjAyMzMgNDguNzczNUMzNS4wNjQ1IDQ5LjAwOTQgMzUuMjE4NSA0OS4yMDM1IDM1LjQyNzQgNDkuMjgzTDM5LjU4NTEgNTAuODY1MUM0MC4xMzgzIDUxLjA3NTcgNDAuMTM4MyA1MS45MjQzIDM5LjU4NTEgNTIuMTM0OUwzNS40Mjc0IDUzLjcxN0MzNS4yMTg1IDUzLjc5NjUgMzUuMDY0NSA1My45OTA2IDM1LjAyMzMgNTQuMjI2NUwzNC4xMDk0IDU5LjQ1MjZDMzMuOTgxOCA2MC4xODI1IDMzLjAxODIgNjAuMTgyNSAzMi44OTA2IDU5LjQ1MjZMMzEuOTc2NyA1NC4yMjY1QzMxLjkzNTUgNTMuOTkwNiAzMS43ODE1IDUzLjc5NjUgMzEuNTcyNiA1My43MTdMMjcuNDE0OSA1Mi4xMzQ5QzI2Ljg2MTcgNTEuOTI0MyAyNi44NjE3IDUxLjA3NTcgMjcuNDE0OSA1MC44NjUxTDMxLjU3MjYgNDkuMjgzQzMxLjc4MTUgNDkuMjAzNSAzMS45MzU1IDQ5LjAwOTQgMzEuOTc2NyA0OC43NzM1TDMyLjg5MDYgNDMuNTQ3NFoiIGZpbGw9IiMwMDJENUUiLz4KPC9zdmc+Cg==";
+    var LOSS_SRC = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgwIiBoZWlnaHQ9IjE4MCIgdmlld0JveD0iMCAwIDE4MCAxODAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik03OSAxNjNDMTExLjAzMyAxNjMgMTM3IDE1OS40MTggMTM3IDE1NUMxMzcgMTUwLjU4MiAxMTEuMDMzIDE0NyA3OSAxNDdDNDYuOTY3NSAxNDcgMjEgMTUwLjU4MiAyMSAxNTVDMjEgMTU5LjQxOCA0Ni45Njc1IDE2MyA3OSAxNjNaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIG9wYWNpdHk9IjAuMSIgZD0iTTEzMS41IDYyLjVDMTMxLjkgNjIuOSAxMzQuNjY3IDY0IDEzNiA2NC41TDE0NS41IDY5TDE1NSA3MUwxNTYgNjcuNUwxNTkgNjMuNUwxNjQgNTguNVY1NC41TDE1MyA1MUMxNTEuNSA0OC42NjY3IDE0OC40IDQ0IDE0OCA0NEMxNDcuNSA0NCAxNDUgNDMuNSAxNDQuNSA0My41QzE0NC4xIDQzLjUgMTQyIDQ1LjE2NjcgMTQxIDQ2TDEzOC41IDUxLjVMMTM0IDUyLjVMMTMwIDU2LjVDMTMwLjMzMyA1OC4zMzMzIDEzMS4xIDYyLjEgMTMxLjUgNjIuNVoiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggb3BhY2l0eT0iMC4xIiBkPSJNMjQuNzQyMSAxMTkuMTUzTDMwLjI3NDUgMTE0LjE3NUwzNC4zNTE4IDEwOS42NUwzOS4wMzQxIDEwNi40ODJMNDIuNzIyNCAxMDMuNzY2TDUxLjQ4MiA5OC43ODgzTDYyLjA4NTcgOTMuODEwMkw2OS4wMDEyIDkySDc5LjE0MzlMODYuOTgxNCA5My44MTAyQzkwLjIwODYgOTUuMDE3IDk2Ljc1NTIgOTcuNTIxMiA5Ny4xMjQxIDk3Ljg4MzJDOTcuNDkyOSA5OC4yNDUzIDEwMS4yNzMgMTAwLjQ0OCAxMDMuMTE3IDEwMS41MDRMMTEwLjk1NSAxMDYuNDgyTDExNC4xODIgMTA5LjE5N0wxMTguNzkzIDExMC41NTVMMTIyLjQ4MSAxMTEuOTEyTDEyOC40NzQgMTE1LjUzM0wxMzcuMjM0IDEyNC4xMzFMMTQwIDEyOC42NTdMMTM4LjE1NiAxMzUuODk4TDEzNi4zMTIgMTM4LjYxM0wxMjkuODU3IDE0NC40OTZMMTIyLjQ4MSAxNDguMTE3TDExMy4yNiAxNTEuMjg1TDEwMi4xOTUgMTUzLjU0N0M5NS41ODczIDE1My4zOTcgODIuMjc4OSAxNTMuMTg1IDgxLjkxIDE1My41NDdDODEuNTQxMiAxNTMuOTA5IDc1LjYwOTMgMTUzLjM5NyA3Mi42ODk0IDE1My4wOTVINjYuNjk2QzY1LjQ2NjYgMTUzLjM5NyA2Mi44MjMzIDE1NCA2Mi4wODU3IDE1NEg1NS42MzEzTDUxLjk0MyAxNTMuMDk1TDQ0LjEwNTUgMTUxLjI4NUwzNi4yNjc5IDE0OC41NjlMMjcuMDQ3MyAxNDIuMjM0TDIzLjgyMDEgMTM4LjE2MUwxOS41OTg4IDEzMy4xODJDMTkuMjkxNCAxMzEuNjc0IDE4LjY3NjcgMTI3LjI5OSAxOS4yMDk4IDEyNy4yOTlDMTkuNzMxNCAxMjcuMjk5IDE5Ljk3ODIgMTI0LjczNSAyMC41OTI5IDEyMy42NzlMMjQuNzQyMSAxMTkuMTUzWiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBkPSJNMTMwIDExOEwxMjAuNSAxMTFMMTE4LjUgMTE2LjVMMTE2IDEyMi41TDExNSAxMjkuMjMyQzExNC44MzMgMTMxLjk4OCAxMTQuNSAxMzcuNiAxMTQuNSAxMzhDMTE0LjUgMTM4LjQgMTE0LjgzMyAxNDAuODMzIDExNSAxNDJMMTI1LjUgMTQwVjEzNC41VjEyOC41TDEyNy41IDEyMkwxMzAgMTE4WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTI5LjUgMTE0LjVMMzkgMTA3TDQyIDExMlYxMTguNUw0MyAxMjUuMjMyQzQzLjE2NjcgMTI3Ljk4OCA0My41IDEzMy42IDQzLjUgMTM0QzQzLjUgMTM0LjQgNDMuMTY2NyAxMzYuODMzIDQzIDEzOEwzMyAxMzVMMzIuNSAxMzAuNVYxMjQuNUwzMC41IDExOEwyOS41IDExNC41WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTE4Ljc2NDcgMTI0LjE0OUMxOS4yMzQ1IDEyMy40NjcgMjAuMTY4MyAxMjMuMjk1IDIwLjg1MDYgMTIzLjc2NUMyMi43NjYxIDEyNS4wODMgMjQuOTQ1MiAxMjYuODUxIDI3LjI0OSAxMjguNjYzQzI5LjU3OTEgMTMwLjQ5NiAzMi4wODQ3IDEzMi40MTMgMzQuNzQ1MSAxMzQuMTI0QzQwLjA5MzQgMTM3LjU2MyA0NS44NyAxNDAuMDMzIDUxLjg0MjggMTM5LjQwMUM1Mi42NjY1IDEzOS4zMTUgNTMuNDA0MiAxMzkuOTEyIDUzLjQ5MTIgMTQwLjczNUM1My41NzgyIDE0MS41NTkgNTIuOTgxIDE0Mi4yOTggNTIuMTU3MiAxNDIuMzg1QzQ1LjE2MzcgMTQzLjEyNCAzOC42Njc5IDE0MC4yMTQgMzMuMTIyMSAxMzYuNjQ3QzMwLjMzNTQgMTM0Ljg1NSAyNy43Mzc1IDEzMi44NjMgMjUuMzk0NSAxMzEuMDIxQzIzLjAyNTYgMTI5LjE1NyAyMC45NjIgMTI3LjQ4MyAxOS4xNDk0IDEyNi4yMzVDMTguNDY3MSAxMjUuNzY2IDE4LjI5NDkgMTI0LjgzMiAxOC43NjQ3IDEyNC4xNDlaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xMzcuNDc2IDEzMy40MDRDMTM4LjA4MSAxMzIuODM5IDEzOS4wMyAxMzIuODcxIDEzOS41OTYgMTMzLjQ3NkMxNDAuMTYyIDEzNC4wODEgMTQwLjEzIDEzNS4wMyAxMzkuNTI1IDEzNS41OTZDMTM4LjM1NyAxMzYuNjg5IDEzNi4yMjcgMTM3Ljg3IDEzMy42MTggMTM4Ljk4NUMxMzAuOTU3IDE0MC4xMjIgMTI3LjY0MSAxNDEuMjU1IDEyMy45NyAxNDIuMTk2QzExNi42NTEgMTQ0LjA3NCAxMDcuNzc4IDE0NS4yMjggOTkuNzgxOSAxNDQuMDQ3Qzk4Ljk2MjQgMTQzLjkyNiA5OC4zOTUzIDE0My4xNjMgOTguNTE2MyAxNDIuMzQ0Qzk4LjYzNzMgMTQxLjUyNCA5OS40IDE0MC45NTggMTAwLjIxOSAxNDEuMDc5QzEwNy42ODEgMTQyLjE4MSAxMTYuMTI2IDE0MS4xMTIgMTIzLjIyNSAxMzkuMjkxQzEyNi43NjQgMTM4LjM4MyAxMjkuOTM0IDEzNy4yOTcgMTMyLjQzOSAxMzYuMjI3QzEzNC45OTUgMTM1LjEzNCAxMzYuNzEyIDEzNC4xMTkgMTM3LjQ3NiAxMzMuNDA0WiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBkPSJNNTEuNTMgMTA3LjE4NUM1Ni43NjY3IDEwNS40NTYgNjUuNTg5NiAxMDMuODkyIDc1LjIyNjMgMTA0LjczNUM4NC44NzU4IDEwNS41OCA5NS40NTE5IDEwOC44NSAxMDQuMDI4IDExNi45MDdDMTA0LjYzMiAxMTcuNDc1IDEwNC42NjEgMTE4LjQyNCAxMDQuMDk0IDExOS4wMjdDMTAzLjUyNiAxMTkuNjMxIDEwMi41NzcgMTE5LjY2IDEwMS45NzMgMTE5LjA5M0M5NC4wMjMxIDExMS42MjQgODQuMTU1OCAxMDguNTI4IDc0Ljk2NTYgMTA3LjcyNEM2NS43NjI5IDEwNi45MTggNTcuMzQ4NyAxMDguNDIzIDUyLjQ3MTUgMTEwLjAzM0M1MS42ODQ4IDExMC4yOTMgNTAuODM1NyAxMDkuODY2IDUwLjU3NTkgMTA5LjA3OUM1MC4zMTY0IDEwOC4yOTMgNTAuNzQzNyAxMDcuNDQ0IDUxLjUzIDEwNy4xODVaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0zOC43MDU1IDEwNC4yMjhDMzkuNDA4MSAxMDMuNzg5IDQwLjMzNCAxMDQuMDAzIDQwLjc3MjkgMTA0LjcwNUM0My42OTk1IDEwOS4zOTIgNDcuNDM1NCAxMjEuMzggNDQuNTE4OSAxMzkuMjQzQzQ0LjM4NTIgMTQwLjA2IDQzLjYxMzcgMTQwLjYxNCA0Mi43OTYzIDE0MC40ODFDNDEuOTc4OSAxNDAuMzQ3IDQxLjQyNDUgMTM5LjU3NiA0MS41NTggMTM4Ljc1OEM0NC4zODUgMTIxLjQ0MyA0MC42ODU5IDExMC4yMzEgMzguMjI3OSAxMDYuMjk1QzM3Ljc4OTEgMTA1LjU5MyAzOC4wMDMgMTA0LjY2NyAzOC43MDU1IDEwNC4yMjhaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0yOS41MTYyIDExMi41OEMzMC4zMDAyIDExMi4zMTIgMzEuMTUzIDExMi43MzEgMzEuNDIwNSAxMTMuNTE1QzMyLjQ4MzcgMTE2LjYzIDM0Ljk5NTkgMTIzLjk4OSAzMi45Njk0IDEzMy44MDNDMzIuODAxNyAxMzQuNjE0IDMyLjAwODEgMTM1LjEzNiAzMS4xOTY5IDEzNC45NjhDMzAuMzg1OCAxMzQuODAxIDI5Ljg2NDQgMTM0LjAwNyAzMC4wMzE5IDEzMy4xOTZDMzEuODkwOCAxMjQuMTkzIDI5LjU5OTIgMTE3LjQ2OCAyOC41ODA3IDExNC40ODRDMjguMzEzMyAxMTMuNyAyOC43MzIzIDExMi44NDcgMjkuNTE2MiAxMTIuNThaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik01NyAxMDIuNUM1NyAxMDAuNTY3IDU4LjU2NyA5OSA2MC41IDk5SDYyLjVDNjQuNDMzIDk5IDY2IDEwMC41NjcgNjYgMTAyLjVWMTExLjVDNjYgMTEzLjQzMyA2NC40MzMgMTE1IDYyLjUgMTE1SDYwLjVDNTguNTY3IDExNSA1NyAxMTMuNDMzIDU3IDExMS41VjEwMi41WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTYyLjUgMTEyVjExNUg2MC41VjExMkg2Mi41Wk02MyAxMTEuNVYxMDIuNUM2MyAxMDIuMjI0IDYyLjc3NjEgMTAyIDYyLjUgMTAySDYwLjVDNjAuMjIzOSAxMDIgNjAgMTAyLjIyNCA2MCAxMDIuNVYxMTEuNUM2MCAxMTEuNzc2IDYwLjIyMzkgMTEyIDYwLjUgMTEyVjExNUM1OC41NjcgMTE1IDU3IDExMy40MzMgNTcgMTExLjVWMTAyLjVDNTcgMTAwLjU2NyA1OC41NjcgOTkgNjAuNSA5OUg2Mi41TDYyLjY3OTcgOTkuMDA0OUM2NC41MjkyIDk5LjA5ODQgNjYgMTAwLjYyNyA2NiAxMDIuNVYxMTEuNUM2NiAxMTMuMzczIDY0LjUyOTIgMTE0LjkwMiA2Mi42Nzk3IDExNC45OTVMNjIuNSAxMTVWMTEyQzYyLjc3NjEgMTEyIDYzIDExMS43NzYgNjMgMTExLjVaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik03NC41MTc0IDEwMi4xNzRDNzQuODA0NCAxMDAuMjYzIDc2LjU4NjcgOTguOTQ1NiA3OC40OTgzIDk5LjIzMjZMODAuNTMxIDk5LjUzNzhDODIuNDQyNiA5OS44MjQ4IDgzLjc1OTUgMTAxLjYwNyA4My40NzI1IDEwMy41MTlMODIuMDE0OSAxMTMuMjI3QzgxLjcyNzggMTE1LjEzOSA3OS45NDU1IDExNi40NTYgNzguMDM0IDExNi4xNjlMNzYuMDAxMyAxMTUuODYzQzc0LjA4OTcgMTE1LjU3NiA3Mi43NzI3IDExMy43OTQgNzMuMDU5OCAxMTEuODgzTDc0LjUxNzQgMTAyLjE3NFoiIGZpbGw9IndoaXRlIi8+CjxwYXRoIGQ9Ik03OC40Nzk1IDExMy4yMDJMNzguMDM0IDExNi4xNjlMNzYuMDAxMiAxMTUuODYzTDc2LjQ0NjYgMTEyLjg5N0w3OC40Nzk1IDExMy4yMDJaTTc5LjA0ODIgMTEyLjc4Mkw4MC41MDU4IDEwMy4wNzNDODAuNTQ2OCAxMDIuOCA4MC4zNTg2IDEwMi41NDYgODAuMDg1NiAxMDIuNTA1TDc4LjA1MjggMTAyLjE5OUM3Ny43Nzk3IDEwMi4xNTggNzcuNTI1MSAxMDIuMzQ2IDc3LjQ4NDEgMTAyLjYyTDc2LjAyNjQgMTEyLjMyOEM3NS45ODU1IDExMi42MDEgNzYuMTczNiAxMTIuODU2IDc2LjQ0NjYgMTEyLjg5N0w3Ni4wMDEyIDExNS44NjNMNzUuODI0MiAxMTUuODMyQzc0LjA2NzYgMTE1LjQ3NyA3Mi44NjE3IDExMy44NDUgNzMuMDM3OSAxMTIuMDYxTDczLjA1OTcgMTExLjg4M0w3NC41MTc0IDEwMi4xNzRDNzQuODA0NCAxMDAuMjYzIDc2LjU4NjcgOTguOTQ1NiA3OC40OTgyIDk5LjIzMjZMODAuNTMxMSA5OS41Mzc4TDgwLjcwOCA5OS41NjkzQzgyLjUyMyA5OS45MzY1IDgzLjc1MDYgMTAxLjY2NyA4My40NzI1IDEwMy41MTlMODIuMDE0OCAxMTMuMjI3TDgxLjk4MzMgMTEzLjQwNEM4MS42MjggMTE1LjE2MSA3OS45OTU5IDExNi4zNjcgNzguMjEyNSAxMTYuMTkxTDc4LjAzNCAxMTYuMTY5TDc4LjQ3OTUgMTEzLjIwMkM3OC43NTI1IDExMy4yNDMgNzkuMDA3MSAxMTMuMDU1IDc5LjA0ODIgMTEyLjc4MloiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggZD0iTTkwLjU5NTkgMTA1Ljk0NkM5MS4xNTEzIDEwNC4wOTUgOTMuMTAyNSAxMDMuMDQ0IDk0Ljk1NCAxMDMuNTk5TDk2LjkyMjggMTA0LjE5Qzk4Ljc3NDMgMTA0Ljc0NSA5OS44MjUgMTA2LjY5NyA5OS4yNjk2IDEwOC41NDhMOTYuNDQ4OCAxMTcuOTUxQzk1Ljg5MzQgMTE5LjgwMyA5My45NDIyIDEyMC44NTQgOTIuMDkwOCAxMjAuMjk4TDkwLjEyMiAxMTkuNzA4Qzg4LjI3MDUgMTE5LjE1MiA4Ny4yMTk4IDExNy4yMDEgODcuNzc1MiAxMTUuMzVMOTAuNTk1OSAxMDUuOTQ2WiIgZmlsbD0id2hpdGUiLz4KPHBhdGggZD0iTTkyLjk1MjggMTE3LjQyNUw5Mi4wOTA4IDEyMC4yOThMOTAuMTIxOSAxMTkuNzA4TDkwLjk4MzkgMTE2LjgzNEw5Mi45NTI4IDExNy40MjVaTTkzLjU3NTQgMTE3LjA4OUw5Ni4zOTYxIDEwNy42ODZDOTYuNDc1NSAxMDcuNDIyIDk2LjMyNTMgMTA3LjE0MyA5Ni4wNjA5IDEwNy4wNjNMOTQuMDkxOSAxMDYuNDczQzkzLjgyNzQgMTA2LjM5NCA5My41NDg3IDEwNi41NDQgOTMuNDY5NCAxMDYuODA4TDkwLjY0ODYgMTE2LjIxMUM5MC41NjkzIDExNi40NzYgOTAuNzE5NCAxMTYuNzU1IDkwLjk4MzkgMTE2LjgzNEw5MC4xMjE5IDExOS43MDhMODkuOTUxMiAxMTkuNjUxQzg4LjI2MjggMTE5LjA1IDg3LjMwMDcgMTE3LjI2NCA4Ny43MjgyIDExNS41MjNMODcuNzc1MiAxMTUuMzVMOTAuNTk1OSAxMDUuOTQ2QzkxLjE1MTMgMTA0LjA5NSA5My4xMDI1IDEwMy4wNDQgOTQuOTUzOSAxMDMuNTk5TDk2LjkyMjkgMTA0LjE5TDk3LjA5MzYgMTA0LjI0NkM5OC44MzggMTA0Ljg2NyA5OS44MDc2IDEwNi43NTQgOTkuMjY5NiAxMDguNTQ4TDk2LjQ0ODggMTE3Ljk1MUw5Ni4zOTI1IDExOC4xMjJDOTUuNzkxNSAxMTkuODEgOTQuMDA0NyAxMjAuNzczIDkyLjI2NDMgMTIwLjM0NUw5Mi4wOTA4IDEyMC4yOThMOTIuOTUyOCAxMTcuNDI1QzkzLjIxNzIgMTE3LjUwNCA5My40OTYgMTE3LjM1NCA5My41NzU0IDExNy4wODlaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xMTkuNDk3IDc1LjUxNEMxMjEuMDk1IDc1LjM5NjMgMTIyLjc1NiA3Ni4wMTI2IDEyMy44OTQgNzcuNjQ2OEMxMjQuOTA3IDc5LjEgMTI1LjQwNyA4MS4yMTQzIDEyNS4zMjggODQuMDIwOUMxMjcuNzk2IDgzLjQ5IDEzMC43MzkgODEuODc2MSAxMzMuODc1IDc4LjMxMTlDMTM0LjQyMiA3Ny42OTAyIDEzNS4zNyA3Ny42MyAxMzUuOTkyIDc4LjE3NzFDMTM2LjYxMyA3OC43MjQzIDEzNi42NzQgNzkuNjcxNSAxMzYuMTI3IDgwLjI5MzNDMTMyLjI3MyA4NC42NzM0IDEyOC4zOSA4Ni42ODc2IDEyNC45MjEgODcuMTMzMkMxMjQuNTI5IDg4LjY0ODEgMTIzLjg2NyA4OS45NDAyIDEyMi45ODggOTEuMDIyOEMxMjEuNjcgOTIuNjQ3IDExOS45MzkgOTMuNzE1OSAxMTguMTI3IDk0LjM5NjhDMTE0LjU0MiA5NS43NDM2IDExMC40MzIgOTUuNjU1NiAxMDcuNzQ1IDk1LjE5MDhDMTA2LjkyOSA5NS4wNDk1IDEwNi4zODEgOTQuMjczNiAxMDYuNTIyIDkzLjQ1NzRDMTA2LjY2MyA5Mi42NDExIDEwNy40NCA5Mi4wOTM1IDEwOC4yNTcgOTIuMjM0N0MxMTAuNjE4IDkyLjY0MzIgMTE0LjE0NyA5Mi42ODY3IDExNy4wNzEgOTEuNTg4MkMxMTguNTEzIDkxLjA0NjUgMTE5Ljc1MyA5MC4yNDgxIDEyMC42NTkgODkuMTMyMkMxMjEuMTE1IDg4LjU3IDEyMS41MDQgODcuOTA1MSAxMjEuNzkyIDg3LjExMzZDMTE4LjEyNCA4Ni41NzUyIDExNS4zMTkgODQuMjQ0NiAxMTQuNDgxIDgxLjc0NDVDMTEzLjkyMyA4MC4wNzkzIDExNC42MDUgNzguNTAzNyAxMTUuNTY4IDc3LjQ1MTVDMTE2LjUzNSA3Ni4zOTUzIDExNy45NzMgNzUuNjI2NCAxMTkuNDk3IDc1LjUxNFpNMTE5LjcxNyA3OC41MDYyQzExOS4wMTkgNzguNTU3NyAxMTguMjc1IDc4LjkzNTcgMTE3Ljc4MSA3OS40NzU5QzExNy4yODMgODAuMDIwMiAxMTcuMjI1IDgwLjQ5MTggMTE3LjMyNSA4MC43OTE0QzExNy43NDcgODIuMDUwNiAxMTkuNTIyIDgzLjc4NTcgMTIyLjMyIDg0LjE1OTVDMTIyLjQyNSA4MS41NjMzIDEyMS45NTQgODAuMTEwOCAxMjEuNDMyIDc5LjM2MTdDMTIwLjk0NSA3OC42NjMgMTIwLjM0MiA3OC40NjAyIDExOS43MTcgNzguNTA2MloiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggZD0iTTE0MS43NzEgNjMuMTQxM0MxNDIuMjQ1IDYyLjQ2MjIgMTQzLjE4IDYyLjI5NiAxNDMuODU5IDYyLjc3MDJDMTQ0LjUzOCA2My4yNDQ1IDE0NC43MDQgNjQuMTc4OSAxNDQuMjMgNjQuODU4MUMxNDAuMjU4IDcwLjU0NDUgMTM0Ljg1NiA3My41NzA2IDEzMi41MDYgNzQuNDExOEMxMzEuNzI2IDc0LjY5MSAxMzAuODY3IDc0LjI4NTMgMTMwLjU4OCA3My41MDU2QzEzMC4zMDkgNzIuNzI1NyAxMzAuNzE1IDcxLjg2NjkgMTMxLjQ5NCA3MS41ODc2QzEzMy4zMzUgNzAuOTI4NyAxMzguMiA2OC4yNTQ0IDE0MS43NzEgNjMuMTQxM1oiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggZD0iTTE0NS4yNCA0MS41QzE0OC42OSA0MS41MDAxIDE1MC40NDYgNDMuNzMxOSAxNTEuNjEgNDUuNjgyNkMxNTEuODk5IDQ2LjE2ODUgMTUyLjE3MSA0Ni42Njc5IDE1Mi40MTkgNDcuMTE5MUMxNTIuNjc0IDQ3LjU4MjIgMTUyLjkwOCA0OC4wMDAxIDE1My4xNDggNDguMzgwOUMxNTMuNjQgNDkuMTYxOSAxNTQuMDYzIDQ5LjYyMjkgMTU0LjQ5MiA0OS44NjA0QzE1NS4wMDQgNTAuMTQzMSAxNTUuOTAzIDUwLjM2NDIgMTU3LjIwMiA1MC41ODU5QzE1OC4zODkgNTAuNzg4NSAxNTkuODk4IDUwLjk4OTcgMTYxLjIxNiA1MS4yODgxQzE2Mi41MjEgNTEuNTgzNiAxNjMuOTY0IDUyLjAzNTQgMTY1LjAxMiA1Mi45MTMxQzE2NS41NjMgNTMuMzc0NyAxNjYuMDI2IDUzLjk3MTkgMTY2LjI4NCA1NC43Mjk1QzE2Ni41NDIgNTUuNDg0OCAxNjYuNTYgNTYuMjk3NSAxNjYuMzg1IDU3LjEzNzdDMTY1Ljc2IDYwLjEzMyAxNjMuOTY1IDYyLjAzNDMgMTYyLjMwNCA2My4zNTA2QzE2MS40OTQgNjMuOTkyNyAxNjAuNjU2IDY0LjUzOTkgMTYwLjA1IDY0Ljk2QzE1OS4zNjcgNjUuNDMzOCAxNTkuMDQ3IDY1LjcwNDcgMTU4LjkxNiA2NS44ODQ4QzE1OC43OTUgNjYuMDUxMSAxNTguNjQ5IDY2LjQwODQgMTU4LjQ2OCA2Ny4xMDA2QzE1OC4zMTkgNjcuNjY5MyAxNTguMTE5IDY4LjU4NjMgMTU3Ljg5NSA2OS4zMzNDMTU3LjQzOSA3MC44NDcxIDE1Ni41MTkgNzIuOTk4NCAxNTQuMDAzIDczLjQwMDRDMTUyLjA2MSA3My43MTA1IDE1MC4xMzQgNzMuMjUxNiAxNDguNTg5IDcyLjYzNzdDMTQ3LjAzNCA3Mi4wMTk3IDE0NS43MjYgNzEuMTg3OCAxNDQuOTYgNzAuNTc2MkMxNDQuMzEzIDcwLjA1OTIgMTQ0LjIwNyA2OS4xMTYgMTQ0LjcyNCA2OC40Njg4QzE0NS4yNDEgNjcuODIxNSAxNDYuMTg1IDY3LjcxNTUgMTQ2LjgzMiA2OC4yMzI0QzE0Ny4zNzggNjguNjY4NiAxNDguNDMxIDY5LjM0NjUgMTQ5LjY5NyA2OS44NDk2QzE1MC45NzIgNzAuMzU2NyAxNTIuMzI0IDcwLjYzMTIgMTUzLjUzIDcwLjQzODVDMTU0LjE2MiA3MC4zMzc0IDE1NC42MDIgNjkuODY4MiAxNTUuMDIzIDY4LjQ2OTdDMTU1LjIzNiA2Ny43NiAxNTUuMzU1IDY3LjE0NzEgMTU1LjU2NiA2Ni4zNDA4QzE1NS43NDQgNjUuNjU3OSAxNTYuMDAxIDY0Ljc5MzYgMTU2LjQ4OCA2NC4xMjIxQzE1Ni45NjYgNjMuNDY0NCAxNTcuNzIxIDYyLjkyMzQgMTU4LjM0IDYyLjQ5NDFDMTU5LjAzNyA2Mi4wMTA1IDE1OS43MyA2MS41NjIgMTYwLjQ0MSA2MC45OTlDMTYxLjgyIDU5LjkwNTMgMTYzLjAyNCA1OC41NTgyIDE2My40NDggNTYuNTI0NEMxNjMuNTM1IDU2LjEwNzUgMTYzLjQ5OCA1NS44NTI5IDE2My40NDUgNTUuNjk3M0MxNjMuMzkyIDU1LjU0NCAxNjMuMjkxIDU1LjM4NTEgMTYzLjA4NSA1NS4yMTI5QzE2Mi42MiA1NC44MjMgMTYxLjc4NCA1NC40OTI0IDE2MC41NTQgNTQuMjEzOUMxNTkuMzM3IDUzLjkzODIgMTU4LjA1MiA1My43NzQyIDE1Ni42OTcgNTMuNTQzQzE1NS40NTUgNTMuMzMwOSAxNTQuMDYyIDUzLjA0OTcgMTUzLjA0MSA1Mi40ODU0QzE1MS45MzggNTEuODc1NyAxNTEuMTg0IDUwLjg5MTYgMTUwLjYxMSA0OS45ODE0QzE1MC4zMTggNDkuNTE2NyAxNTAuMDQ1IDQ5LjAyNjkgMTQ5Ljc5MSA0OC41NjU0QzE0OS41MzEgNDguMDkyMiAxNDkuMjkgNDcuNjQ5NSAxNDkuMDMzIDQ3LjIxOTdDMTQ4LjAxMiA0NS41MDc3IDE0Ny4wMzcgNDQuNTAwMSAxNDUuMjQgNDQuNUMxNDQuMjc5IDQ0LjUgMTQzLjYzNSA0NC43ODg5IDE0My4xMzcgNDUuMjA1MUMxNDIuNjAxIDQ1LjY1MjQgMTQyLjE2IDQ2LjMxMDggMTQxLjc0OSA0Ny4xNTE0QzE0MS4zMTYgNDguMDM3NCAxNDEuMDMzIDQ4Ljg1NDQgMTQwLjYyMyA0OS44MTU0QzE0MC4yNzYgNTAuNjMwNyAxMzkuNzg2IDUxLjY3OTUgMTM4Ljk2OCA1Mi4zMzk4QzEzOC4xNCA1My4wMDg1IDEzNy4xMSA1My4yMTUxIDEzNi4zNCA1My4zMzJDMTM1LjQyNiA1My40NzA5IDEzNC44MTcgNTMuNDk5OSAxMzQuMDg1IDUzLjY2ODlDMTMzLjQzNiA1My44MTg5IDEzMi45NTYgNTQuMDM2OCAxMzIuNTg5IDU0LjM4ODdDMTMyLjIzIDU0LjczMjIgMTMxLjg0NyA1NS4zMzAxIDEzMS42MjggNTYuNDgxNEMxMzEuMiA1OC43NDA1IDEzMS45MDIgNjAuMTgxMiAxMzIuODY4IDYxLjE0MjZDMTMzLjkwNiA2Mi4xNzQ4IDEzNS4zMzcgNjIuNzI3IDEzNi4zMTYgNjIuODk3NUMxMzcuMTMyIDYzLjAzOTggMTM3LjY3OCA2My44MTY4IDEzNy41MzUgNjQuNjMyOEMxMzcuMzkzIDY1LjQ0ODggMTM2LjYxNiA2NS45OTQ4IDEzNS44IDY1Ljg1MjVDMTM0LjM3MyA2NS42MDM5IDEzMi4zMjggNjQuODM1OCAxMzAuNzUzIDYzLjI2OTVDMTI5LjEwNyA2MS42MzI0IDEyOC4wNiA1OS4xOTU4IDEyOC42ODEgNTUuOTIyOUMxMjguOTg3IDU0LjMwODIgMTI5LjYwNSA1My4wOTIyIDEzMC41MTQgNTIuMjIxN0MxMzEuNDE0IDUxLjM1OTcgMTMyLjQ2OCA1MC45NjM4IDEzMy40MSA1MC43NDYxQzEzNC4yNyA1MC41NDc2IDEzNS4zMDkgNTAuNDU0NCAxMzUuODkgNTAuMzY2MkMxMzYuNjE1IDUwLjI1NiAxMzYuOTMgNTAuMTI5NyAxMzcuMDgzIDUwLjAwNTlDMTM3LjI0NyA0OS44NzM3IDEzNy40OTQgNDkuNTA0MyAxMzcuODYzIDQ4LjYzODdDMTM4LjE3IDQ3LjkxODkgMTM4LjU4NSA0Ni43OTE5IDEzOS4wNTQgNDUuODMzQzEzOS41NDUgNDQuODI4NSAxNDAuMjEyIDQzLjc0MDcgMTQxLjIxNCA0Mi45MDMzQzE0Mi4yNTQgNDIuMDM0OCAxNDMuNTc4IDQxLjUgMTQ1LjI0IDQxLjVaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xMTguNzQyIDExMS4xODRDMTE5LjE5MyAxMTAuNDg5IDEyMC4xMjEgMTEwLjI5MSAxMjAuODE2IDExMC43NDJDMTIxLjUxMSAxMTEuMTkzIDEyMS43MDkgMTEyLjEyMiAxMjEuMjU4IDExMi44MTZDMTE5Ljc3OSAxMTUuMDk0IDExNy43MzEgMTE5LjI4OCAxMTYuNTE3IDEyNC4zMTVDMTE1LjMwNCAxMjkuMzQgMTE0Ljk1MiAxMzUuMDgzIDExNi43MjEgMTQwLjUzN0MxMTYuOTc3IDE0MS4zMjUgMTE2LjU0NSAxNDIuMTcxIDExNS43NTggMTQyLjQyN0MxMTQuOTcgMTQyLjY4MyAxMTQuMTI0IDE0Mi4yNTEgMTEzLjg2OCAxNDEuNDYzQzExMS44NzQgMTM1LjMxNyAxMTIuMzA1IDEyOC45NzcgMTEzLjYwMSAxMjMuNjFDMTE0Ljg5NyAxMTguMjQ2IDExNy4wODMgMTEzLjczOSAxMTguNzQyIDExMS4xODRaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xMjguODA0IDExNy4wOTVDMTI5LjMwMyAxMTYuNDM1IDEzMC4yNDMgMTE2LjMwNCAxMzAuOTA0IDExNi44MDNDMTMxLjU2NSAxMTcuMzAzIDEzMS42OTYgMTE4LjI0MyAxMzEuMTk2IDExOC45MDRDMTI4Ljc4NSAxMjIuMDkyIDEyNC43MjEgMTMwLjEzNSAxMjcuMzYgMTM4LjU1MUMxMjcuNjA4IDEzOS4zNDEgMTI3LjE2OSAxNDAuMTgzIDEyNi4zNzkgMTQwLjQzMUMxMjUuNTg4IDE0MC42NzkgMTI0Ljc0NiAxNDAuMjM5IDEyNC40OTggMTM5LjQ0OUMxMjEuNDM5IDEyOS42OTggMTI2LjEyNiAxMjAuNjM2IDEyOC44MDQgMTE3LjA5NVoiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggb3BhY2l0eT0iMC4xIiBkPSJNMTM5LjQzNyA5Ny40ODNDMTM5LjU1NSA5Ni44MzkgMTQwLjQ0NSA5Ni44MzkgMTQwLjU2MyA5Ny40ODNMMTQxLjQwNiAxMDIuMDk0QzE0MS40NDQgMTAyLjMwMiAxNDEuNTg2IDEwMi40NzQgMTQxLjc3OSAxMDIuNTQ0TDE0NS42MTcgMTAzLjk0QzE0Ni4xMjggMTA0LjEyNiAxNDYuMTI4IDEwNC44NzQgMTQ1LjYxNyAxMDUuMDZMMTQxLjc3OSAxMDYuNDU2QzE0MS41ODYgMTA2LjUyNiAxNDEuNDQ0IDEwNi42OTggMTQxLjQwNiAxMDYuOTA2TDE0MC41NjMgMTExLjUxN0MxNDAuNDQ1IDExMi4xNjEgMTM5LjU1NSAxMTIuMTYxIDEzOS40MzcgMTExLjUxN0wxMzguNTk0IDEwNi45MDZDMTM4LjU1NiAxMDYuNjk4IDEzOC40MTQgMTA2LjUyNiAxMzguMjIxIDEwNi40NTZMMTM0LjM4MyAxMDUuMDZDMTMzLjg3MiAxMDQuODc0IDEzMy44NzIgMTA0LjEyNiAxMzQuMzgzIDEwMy45NEwxMzguMjIxIDEwMi41NDRDMTM4LjQxNCAxMDIuNDc0IDEzOC41NTYgMTAyLjMwMiAxMzguNTk0IDEwMi4wOTRMMTM5LjQzNyA5Ny40ODNaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xNy40Mzc1IDkyLjUxNTJDMTcuNTU1MyA5MS44MjgzIDE4LjQ0NDcgOTEuODI4MyAxOC41NjI1IDkyLjUxNTJMMTkuNDA2MSA5Ny40MzM5QzE5LjQ0NDIgOTcuNjU1OSAxOS41ODYzIDk3LjgzODYgMTkuNzc5MSA5Ny45MTM0TDIzLjYxNyA5OS40MDI1QzI0LjEyNzcgOTkuNjAwNiAyNC4xMjc3IDEwMC4zOTkgMjMuNjE3IDEwMC41OThMMTkuNzc5MSAxMDIuMDg3QzE5LjU4NjMgMTAyLjE2MSAxOS40NDQyIDEwMi4zNDQgMTkuNDA2MSAxMDIuNTY2TDE4LjU2MjUgMTA3LjQ4NUMxOC40NDQ3IDEwOC4xNzIgMTcuNTU1MyAxMDguMTcyIDE3LjQzNzUgMTA3LjQ4NUwxNi41OTM5IDEwMi41NjZDMTYuNTU1OCAxMDIuMzQ0IDE2LjQxMzcgMTAyLjE2MSAxNi4yMjA5IDEwMi4wODdMMTIuMzgzIDEwMC41OThDMTEuODcyMyAxMDAuMzk5IDExLjg3MjMgOTkuNjAwNiAxMi4zODMgOTkuNDAyNUwxNi4yMjA5IDk3LjkxMzRDMTYuNDEzNyA5Ny44Mzg2IDE2LjU1NTggOTcuNjU1OSAxNi41OTM5IDk3LjQzMzlMMTcuNDM3NSA5Mi41MTUyWiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBkPSJNMTEzLjQzNyA0OC41MTUyQzExMy41NTUgNDcuODI4MyAxMTQuNDQ1IDQ3LjgyODMgMTE0LjU2MyA0OC41MTUyTDExNS40MDYgNTMuNDMzOUMxMTUuNDQ0IDUzLjY1NTkgMTE1LjU4NiA1My44Mzg2IDExNS43NzkgNTMuOTEzNEwxMTkuNjE3IDU1LjQwMjVDMTIwLjEyOCA1NS42MDA2IDEyMC4xMjggNTYuMzk5NCAxMTkuNjE3IDU2LjU5NzVMMTE1Ljc3OSA1OC4wODY2QzExNS41ODYgNTguMTYxNCAxMTUuNDQ0IDU4LjM0NDEgMTE1LjQwNiA1OC41NjYxTDExNC41NjMgNjMuNDg0OEMxMTQuNDQ1IDY0LjE3MTcgMTEzLjU1NSA2NC4xNzE3IDExMy40MzcgNjMuNDg0OEwxMTIuNTk0IDU4LjU2NjFDMTEyLjU1NiA1OC4zNDQxIDExMi40MTQgNTguMTYxNCAxMTIuMjIxIDU4LjA4NjZMMTA4LjM4MyA1Ni41OTc1QzEwNy44NzIgNTYuMzk5NCAxMDcuODcyIDU1LjYwMDYgMTA4LjM4MyA1NS40MDI1TDExMi4yMjEgNTMuOTEzNEMxMTIuNDE0IDUzLjgzODYgMTEyLjU1NiA1My42NTU5IDExMi41OTQgNTMuNDMzOUwxMTMuNDM3IDQ4LjUxNTJaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik01NSAxMzNDNTUgMTM0LjEwNSA1NC4xMDQ2IDEzNSA1MyAxMzVDNTEuODk1NCAxMzUgNTEgMTM0LjEwNSA1MSAxMzNDNTEgMTMxLjg5NSA1MS44OTU0IDEzMSA1MyAxMzFDNTQuMTA0NiAxMzEgNTUgMTMxLjg5NSA1NSAxMzNaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik02MiAxMzlDNjIgMTQwLjEwNSA2MS4xMDQ2IDE0MSA2MCAxNDFDNTguODk1NCAxNDEgNTggMTQwLjEwNSA1OCAxMzlDNTggMTM3Ljg5NSA1OC44OTU0IDEzNyA2MCAxMzdDNjEuMTA0NiAxMzcgNjIgMTM3Ljg5NSA2MiAxMzlaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik02NCAxMzFDNjQgMTMyLjEwNSA2My4xMDQ2IDEzMyA2MiAxMzNDNjAuODk1NCAxMzMgNjAgMTMyLjEwNSA2MCAxMzFDNjAgMTI5Ljg5NSA2MC44OTU0IDEyOSA2MiAxMjlDNjMuMTA0NiAxMjkgNjQgMTI5Ljg5NSA2NCAxMzFaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xMDUgMTMxQzEwNSAxMzIuMTA1IDEwNC4xMDUgMTMzIDEwMyAxMzNDMTAxLjg5NSAxMzMgMTAxIDEzMi4xMDUgMTAxIDEzMUMxMDEgMTI5Ljg5NSAxMDEuODk1IDEyOSAxMDMgMTI5QzEwNC4xMDUgMTI5IDEwNSAxMjkuODk1IDEwNSAxMzFaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik05OCAxMzBDOTggMTMxLjEwNSA5Ny4xMDQ2IDEzMiA5NiAxMzJDOTQuODk1NCAxMzIgOTQgMTMxLjEwNSA5NCAxMzBDOTQgMTI4Ljg5NSA5NC44OTU0IDEyOCA5NiAxMjhDOTcuMTA0NiAxMjggOTggMTI4Ljg5NSA5OCAxMzBaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xMDEgMTM2QzEwMSAxMzcuMTA1IDEwMC4xMDUgMTM4IDk5IDEzOEM5Ny44OTU0IDEzOCA5NyAxMzcuMTA1IDk3IDEzNkM5NyAxMzQuODk1IDk3Ljg5NTQgMTM0IDk5IDEzNEMxMDAuMTA1IDEzNCAxMDEgMTM0Ljg5NSAxMDEgMTM2WiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBvcGFjaXR5PSIwLjEiIGQ9Ik0zOS40Mzc1IDY1LjUxNTJDMzkuNTU1MyA2NC44MjgzIDQwLjQ0NDcgNjQuODI4MyA0MC41NjI1IDY1LjUxNTJMNDEuNDA2MSA3MC40MzM5QzQxLjQ0NDIgNzAuNjU1OSA0MS41ODYzIDcwLjgzODYgNDEuNzc5MSA3MC45MTM0TDQ1LjYxNyA3Mi40MDI1QzQ2LjEyNzcgNzIuNjAwNiA0Ni4xMjc3IDczLjM5OTQgNDUuNjE3IDczLjU5NzVMNDEuNzc5MSA3NS4wODY2QzQxLjU4NjMgNzUuMTYxNCA0MS40NDQyIDc1LjM0NDEgNDEuNDA2MSA3NS41NjYxTDQwLjU2MjUgODAuNDg0OEM0MC40NDQ3IDgxLjE3MTcgMzkuNTU1MyA4MS4xNzE3IDM5LjQzNzUgODAuNDg0OEwzOC41OTM5IDc1LjU2NjFDMzguNTU1OCA3NS4zNDQxIDM4LjQxMzcgNzUuMTYxNCAzOC4yMjA5IDc1LjA4NjZMMzQuMzgzIDczLjU5NzVDMzMuODcyMyA3My4zOTk0IDMzLjg3MjMgNzIuNjAwNiAzNC4zODMgNzIuNDAyNUwzOC4yMjA5IDcwLjkxMzRDMzguNDEzNyA3MC44Mzg2IDM4LjU1NTggNzAuNjU1OSAzOC41OTM5IDcwLjQzMzlMMzkuNDM3NSA2NS41MTUyWiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBvcGFjaXR5PSIwLjEiIGQ9Ik0xMzMuOTIzIDE0QzEzNy4zMDEgMTQgMTQwLjE4OSAxNi4wOTU0IDE0MS4zNjEgMTkuMDU2NkMxNDIuMzM1IDE4LjIwNzUgMTQzLjYwNyAxNy42OTI0IDE0NSAxNy42OTI0QzE0OC4wNTkgMTcuNjkyNCAxNTAuNTM4IDIwLjE3MTggMTUwLjUzOCAyMy4yMzA1QzE1MC41MzggMjQuMzY5MSAxNTAuMTk1IDI1LjQyNzUgMTQ5LjYwNSAyNi4zMDc2SDE1My42MTVDMTU0LjYzNSAyNi4zMDc2IDE1NS40NjIgMjcuMTM0NyAxNTUuNDYyIDI4LjE1NDNDMTU1LjQ2MiAyOS4xNzM3IDE1NC42MzUgMzAgMTUzLjYxNSAzMEgxMjIuODQ2QzEyMS44MjYgMjkuOTk5OCAxMjEgMjkuMTczNSAxMjEgMjguMTU0M0MxMjEgMjcuMTM0OCAxMjEuODI2IDI2LjMwNzkgMTIyLjg0NiAyNi4zMDc2SDEyNy4xODRDMTI2LjM4NyAyNS4wNjM5IDEyNS45MjMgMjMuNTg2NiAxMjUuOTIzIDIyQzEyNS45MjMgMTcuNTgxOCAxMjkuNTA1IDE0LjAwMDEgMTMzLjkyMyAxNFoiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggb3BhY2l0eT0iMC4xIiBkPSJNNzUuODg0OCA2MUM3OC4yMDc0IDYxLjAwMDEgODAuMTkxOCA2Mi40NDA4IDgwLjk5OCA2NC40NzY2QzgxLjY2NzIgNjMuODkyNiA4Mi41NDIxIDYzLjUzODEgODMuNSA2My41MzgxQzg1LjYwMjcgNjMuNTM4MSA4Ny4zMDc0IDY1LjI0MyA4Ny4zMDc2IDY3LjM0NTdDODcuMzA3NiA2OC4xMjg4IDg3LjA3MDQgNjguODU2NyA4Ni42NjUgNjkuNDYxOUg4OS40MjI5QzkwLjEyMzcgNjkuNDYxOSA5MC42OTIyIDcwLjAyOTYgOTAuNjkyNCA3MC43MzA1QzkwLjY5MjQgNzEuNDMxNCA5MC4xMjM4IDcyIDg5LjQyMjkgNzJINjguMjY5NUM2Ny41Njg2IDcyIDY3IDcxLjQzMTQgNjcgNzAuNzMwNUM2Ny4wMDAyIDcwLjAyOTYgNjcuNTY4NyA2OS40NjE5IDY4LjI2OTUgNjkuNDYxOUg3MS4yNTJDNzAuNzA0IDY4LjYwNjcgNzAuMzg0OCA2Ny41OTEgNzAuMzg0OCA2Ni41QzcwLjM4NDggNjMuNDYyNCA3Mi44NDcyIDYxIDc1Ljg4NDggNjFaIiBmaWxsPSIjMDAyRDVFIi8+CjxnIG9wYWNpdHk9IjAuMSI+CjxwYXRoIGQ9Ik00MiAyOC41QzQyIDM1LjQwMzYgMzYuNDAzNiA0MSAyOS41IDQxQzIyLjU5NjQgNDEgMTcgMzUuNDAzNiAxNyAyOC41QzE3IDIxLjU5NjQgMjIuNTk2NCAxNiAyOS41IDE2QzM2LjQwMzYgMTYgNDIgMjEuNTk2NCA0MiAyOC41WiIgZmlsbD0iIzAwMkQ1RSIvPgo8cGF0aCBkPSJNMzEgNDMuNUMzMSA0Mi42NzE2IDMwLjMyODQgNDIgMjkuNSA0MlY0MkMyOC42NzE2IDQyIDI4IDQyLjY3MTYgMjggNDMuNUwyOCA0Ni41QzI4IDQ3LjMyODQgMjguNjcxNiA0OCAyOS41IDQ4VjQ4QzMwLjMyODQgNDggMzEgNDcuMzI4NCAzMSA0Ni41TDMxIDQzLjVaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik00NC41IDI3QzQzLjY3MTYgMjcgNDMgMjcuNjcxNiA0MyAyOC41VjI4LjVDNDMgMjkuMzI4NCA0My42NzE2IDMwIDQ0LjUgMzBMNDcuNSAzMEM0OC4zMjg0IDMwIDQ5IDI5LjMyODQgNDkgMjguNVYyOC41QzQ5IDI3LjY3MTYgNDguMzI4NCAyNyA0Ny41IDI3TDQ0LjUgMjdaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik00MS41MTc3IDM3LjM5NTZDNDAuOTMxOSAzNi44MDk4IDM5Ljk4MjIgMzYuODA5OCAzOS4zOTY0IDM3LjM5NTZWMzcuMzk1NkMzOC44MTA2IDM3Ljk4MTQgMzguODEwNiAzOC45MzEyIDM5LjM5NjQgMzkuNTE2OUw0MS41MTc3IDQxLjYzODNDNDIuMTAzNSA0Mi4yMjQgNDMuMDUzMiA0Mi4yMjQgNDMuNjM5IDQxLjYzODNWNDEuNjM4M0M0NC4yMjQ4IDQxLjA1MjUgNDQuMjI0OCA0MC4xMDI3IDQzLjYzOSAzOS41MTY5TDQxLjUxNzcgMzcuMzk1NloiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggZD0iTTE4LjE4MTUgMzguMzk1NkMxOC43NjczIDM3LjgwOTggMTkuNzE3MSAzNy44MDk4IDIwLjMwMjggMzguMzk1NlYzOC4zOTU2QzIwLjg4ODYgMzguOTgxNCAyMC44ODg2IDM5LjkzMTIgMjAuMzAyOCA0MC41MTY5TDE4LjE4MTUgNDIuNjM4M0MxNy41OTU3IDQzLjIyNCAxNi42NDYgNDMuMjI0IDE2LjA2MDIgNDIuNjM4M1Y0Mi42MzgzQzE1LjQ3NDQgNDIuMDUyNSAxNS40NzQ0IDQxLjEwMjcgMTYuMDYwMiA0MC41MTY5TDE4LjE4MTUgMzguMzk1NloiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggZD0iTTMxIDEwLjVDMzEgOS42NzE1NyAzMC4zMjg0IDkgMjkuNSA5VjlDMjguNjcxNiA5IDI4IDkuNjcxNTcgMjggMTAuNUwyOCAxMy41QzI4IDE0LjMyODQgMjguNjcxNiAxNSAyOS41IDE1VjE1QzMwLjMyODQgMTUgMzEgMTQuMzI4NCAzMSAxMy41TDMxIDEwLjVaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xMS41IDI3QzEwLjY3MTYgMjcgMTAgMjcuNjcxNiAxMCAyOC41VjI4LjVDMTAgMjkuMzI4NCAxMC42NzE2IDMwIDExLjUgMzBMMTQuNSAzMEMxNS4zMjg0IDMwIDE2IDI5LjMyODQgMTYgMjguNVYyOC41QzE2IDI3LjY3MTYgMTUuMzI4NCAyNyAxNC41IDI3TDExLjUgMjdaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik0xOC4xODE4IDE0LjA2MDdDMTcuNTk2IDEzLjQ3NDkgMTYuNjQ2MiAxMy40NzQ5IDE2LjA2MDQgMTQuMDYwN1YxNC4wNjA3QzE1LjQ3NDYgMTQuNjQ2NCAxNS40NzQ2IDE1LjU5NjIgMTYuMDYwNCAxNi4xODJMMTguMTgxOCAxOC4zMDMzQzE4Ljc2NzUgMTguODg5MSAxOS43MTczIDE4Ljg4OTEgMjAuMzAzMSAxOC4zMDMzVjE4LjMwMzNDMjAuODg4OSAxNy43MTc1IDIwLjg4ODkgMTYuNzY3OCAyMC4zMDMxIDE2LjE4MkwxOC4xODE4IDE0LjA2MDdaIiBmaWxsPSIjMDAyRDVFIi8+CjxwYXRoIGQ9Ik00MS41MTc1IDE1LjA2MDdDNDIuMTAzMyAxNC40NzQ5IDQzLjA1MyAxNC40NzQ5IDQzLjYzODggMTUuMDYwN1YxNS4wNjA3QzQ0LjIyNDYgMTUuNjQ2NCA0NC4yMjQ2IDE2LjU5NjIgNDMuNjM4OCAxNy4xODJMNDEuNTE3NSAxOS4zMDMzQzQwLjkzMTcgMTkuODg5MSAzOS45ODE5IDE5Ljg4OTEgMzkuMzk2MSAxOS4zMDMzVjE5LjMwMzNDMzguODEwNCAxOC43MTc1IDM4LjgxMDQgMTcuNzY3OCAzOS4zOTYxIDE3LjE4Mkw0MS41MTc1IDE1LjA2MDdaIiBmaWxsPSIjMDAyRDVFIi8+CjwvZz4KPHBhdGggZD0iTTEzOC41IDEyOUMxMzguNSAxMjcuOTcgMTM3Ljc1MiAxMjYuNDMyIDEzNi4wMDQgMTI0LjQ5NkMxMzQuMzE5IDEyMi42MyAxMzEuOTM0IDEyMC42NDUgMTI5LjIwNiAxMTguNzQ4QzEyMy43MzUgMTE0Ljk0MiAxMTcuMTQzIDExMS42NjMgMTEyLjYxMSAxMTAuNDQ5QzExMC4wMjkgMTA5Ljc1NyAxMDcuMTkyIDEwOC4yODQgMTA0LjIwNiAxMDYuNTdDMTAxLjEzOSAxMDQuODEgOTcuOTY4MiAxMDIuODI3IDk0LjQwMDQgMTAwLjg1OEM4Ny4zNDE4IDk2Ljk2MzMgNzkuMzY0MSA5My41IDcwLjUgOTMuNUM2Ni4xOTUxIDkzLjUgNjAuODY2MyA5NS4wODQyIDU1LjIwNjEgOTcuNzMzNEM0OS41NzQgMTAwLjM2OSA0My43Mzk1IDEwNCAzOC40NjA5IDEwNy45NTFDMzMuMTgwMSAxMTEuOTA0IDI4LjQ5ODMgMTE2LjE0NiAyNS4xNTQzIDExOS45ODVDMjMuNDgxMiAxMjEuOTA2IDIyLjE2OTEgMTIzLjY5NiAyMS4yODMyIDEyNS4yNzNDMjAuMzgwNyAxMjYuODggMjAgMTI4LjEyOCAyMCAxMjlDMjAgMTMwLjc0IDIxLjEzNSAxMzMuMDQ4IDIzLjMwNjYgMTM1LjcxMUMyNS40MjYxIDEzOC4zMSAyOC4zMjY0IDE0MC45OTggMzEuMzkwNiAxNDMuNDYxQzM4Ljc3ODIgMTQ5LjM5OCA0OC4zNzcxIDE1MS42MTQgNTguMTIxMSAxNTEuNzExQzY5LjQ1NDYgMTUxLjgyNCA4NS45NzQ1IDE1MS44MTggMTA0Ljk0MyAxNTEuMUMxMTkuMTY3IDE1MC41NjEgMTI3LjUzNCAxNDYuMzgxIDEzMi4zMzMgMTQxLjc0NkMxMzcuMTU3IDEzNy4wODggMTM4LjUgMTMxLjg1NiAxMzguNSAxMjlaTTE0MS41IDEyOUMxNDEuNSAxMzIuNjQ0IDEzOS44NDMgMTM4LjY2MiAxMzQuNDE3IDE0My45MDNDMTI4Ljk2NiAxNDkuMTY3IDExOS44MzMgMTUzLjUzNyAxMDUuMDU3IDE1NC4wOTdDODYuMDI0OCAxNTQuODE3IDY5LjQ1NCAxNTQuODI0IDU4LjA5MDggMTU0LjcxMUM0Ny45NjQ4IDE1NC42MSAzNy42MTMgMTUyLjMxIDI5LjUxMTcgMTQ1Ljc5OUMyNi4zNTk0IDE0My4yNjUgMjMuMjgzMyAxNDAuNDI5IDIwLjk4MTQgMTM3LjYwNkMxOC43MzE5IDEzNC44NDggMTcgMTMxLjg0IDE3IDEyOUMxNyAxMjcuMzcyIDE3LjY2NjIgMTI1LjU4OCAxOC42NjggMTIzLjgwNUMxOS42ODY0IDEyMS45OTEgMjEuMTM2IDEyMC4wMzEgMjIuODkyNiAxMTguMDE1QzI2LjQwNzkgMTEzLjk3OSAzMS4yNTc3IDEwOS41OTYgMzYuNjY0MSAxMDUuNTQ5QzQyLjA3MjkgMTAxLjUgNDguMDgyNCA5Ny43NTU2IDUzLjkzNDYgOTUuMDE2NkM1OS43NTg3IDkyLjI5MDggNjUuNTU0OSA5MC41IDcwLjUgOTAuNUM4MC4xMzU4IDkwLjUgODguNjU4MiA5NC4yNjM5IDk1Ljg0OTYgOTguMjMyNEM5OS40MDY2IDEwMC4xOTUgMTAyLjc5OSAxMDIuMzAzIDEwNS43IDEwMy45NjlDMTA4LjY4MyAxMDUuNjgxIDExMS4yMjEgMTA2Ljk3IDExMy4zODkgMTA3LjU1MUMxMTguMzU3IDEwOC44ODIgMTI1LjI2NSAxMTIuMzUzIDEzMC45MTkgMTE2LjI4NkMxMzMuNzU0IDExOC4yNTggMTM2LjMzOCAxMjAuMzkgMTM4LjIzIDEyMi40ODVDMTQwLjA2IDEyNC41MTEgMTQxLjUgMTI2Ljc4IDE0MS41IDEyOVoiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggZD0iTTEwMC40MDkgODYuNjIxNkMxMDEuMTcxIDg2LjI5NTMgMTAyLjA1MyA4Ni42NDgzIDEwMi4zNzkgODcuNDA5N0MxMDMuMjg1IDg5LjUyMzcgMTAzLjE1OSA5MS4zNzUzIDEwMi42NjEgOTIuNzU4M0MxMDIuNDE3IDkzLjQzNTYgMTAyLjA4OCA5My45OTQ1IDEwMS43NTYgOTQuNDE0NkMxMDEuNTkxIDk0LjYyMzggMTAxLjQxNCA5NC44MTI3IDEwMS4yMzMgOTQuOTcwMkMxMDEuMDg0IDk1LjA5OTEgMTAwLjgxOSA5NS4zMDg1IDEwMC40NzUgOTUuNDIzM0M5OS42ODkgOTUuNjg1MyA5OC44Mzk0IDk1LjI2MDggOTguNTc3NCA5NC40NzUxQzk4LjM0MjkgOTMuNzcxNiA5OC42NTg4IDkzLjAxNzYgOTkuMjkxMiA5Mi42NzkyQzk5LjMxNjQgOTIuNjU0IDk5LjM1NDQgOTIuNjEzNyA5OS40MDA2IDkyLjU1NTJDOTkuNTM3NyA5Mi4zODE2IDk5LjcwNzkgOTIuMTA2OSA5OS44MzkxIDkxLjc0MjdDMTAwLjA5MSA5MS4wNDI0IDEwMC4yMTUgODkuOTc3MSA5OS42MjEzIDg4LjU5MTNDOTkuMjk1MSA4Ny44Mjk5IDk5LjY0OCA4Ni45NDc5IDEwMC40MDkgODYuNjIxNloiIGZpbGw9IiMwMDJENUUiLz4KPHBhdGggZD0iTTExMy41OTcgMTA0LjM4N0MxMTIuODc1IDEwMy45OCAxMTIuNjIgMTAzLjA2NSAxMTMuMDI3IDEwMi4zNDNDMTE0LjE1NiAxMDAuMzQgMTE1LjcwNCA5OS4zMTUxIDExNy4xMDUgOTguODcwN0MxMTcuNzkxIDk4LjY1MyAxMTguNDM1IDk4LjU3NTYgMTE4Ljk3IDk4LjU4NEMxMTkuMjM3IDk4LjU4ODEgMTE5LjQ5NCA5OC42MTQxIDExOS43MyA5OC42NjIzQzExOS45MjIgOTguNzAxOCAxMjAuMjQ5IDk4Ljc4NTMgMTIwLjU1IDk4Ljk4OTJDMTIxLjIzNSA5OS40NTQ0IDEyMS40MTQgMTAwLjM4NyAxMjAuOTQ5IDEwMS4wNzJDMTIwLjUzMiAxMDEuNjg2IDExOS43NDIgMTAxLjg5MyAxMTkuMDg5IDEwMS41OTZDMTE5LjA1MyAxMDEuNTkxIDExOC45OTggMTAxLjU4NiAxMTguOTI0IDEwMS41ODVDMTE4LjcwMiAxMDEuNTgxIDExOC4zODEgMTAxLjYxMyAxMTguMDEyIDEwMS43M0MxMTcuMzAyIDEwMS45NTUgMTE2LjM4MSAxMDIuNTAzIDExNS42NDEgMTAzLjgxN0MxMTUuMjM0IDEwNC41MzggMTE0LjMxOSAxMDQuNzk0IDExMy41OTcgMTA0LjM4N1oiIGZpbGw9IiMwMDJENUUiLz4KPC9zdmc+Cg==";
+    var ICON_COMPLETE     = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.00023 11.9997C5.82343 11.9997 5.65389 11.9294 5.5289 11.8044L2.19556 8.47106C2.07413 8.34533 2.00693 8.17693 2.00845 8.00213C2.00997 7.82733 2.08008 7.66012 2.20369 7.53652C2.32729 7.41291 2.4945 7.3428 2.6693 7.34128C2.84409 7.33976 3.0125 7.40696 3.13823 7.5284L6.00023 10.3904L12.8622 3.5284C12.9237 3.46472 12.9973 3.41393 13.0786 3.379C13.16 3.34406 13.2474 3.32567 13.336 3.3249C13.4245 3.32413 13.5123 3.34099 13.5942 3.37452C13.6761 3.40804 13.7506 3.45754 13.8132 3.52013C13.8758 3.58273 13.9253 3.65716 13.9588 3.73909C13.9923 3.82102 14.0092 3.90881 14.0084 3.99733C14.0076 4.08585 13.9892 4.17333 13.9543 4.25467C13.9194 4.336 13.8686 4.40957 13.8049 4.47106L6.47156 11.8044C6.34657 11.9294 6.17703 11.9997 6.00023 11.9997Z" fill="currentColor"/></svg>';
+    var ICON_CLOSE_SMALL  = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M12.4735 11.5268C12.5991 11.6523 12.6696 11.8226 12.6696 12.0001C12.6696 12.1777 12.5991 12.3479 12.4735 12.4735C12.348 12.599 12.1777 12.6695 12.0002 12.6695C11.8227 12.6695 11.6524 12.599 11.5269 12.4735L8.0002 8.94013L4.47354 12.4735C4.348 12.599 4.17774 12.6695 4.0002 12.6695C3.82267 12.6695 3.65241 12.599 3.52687 12.4735C3.40134 12.3479 3.33081 12.1777 3.33081 12.0001C3.33081 11.8226 3.40134 11.6523 3.52687 11.5268L7.0602 8.00013L3.52687 4.47346C3.40134 4.34793 3.33081 4.17766 3.33081 4.00013C3.33081 3.82259 3.40134 3.65233 3.52687 3.5268C3.65241 3.40126 3.82267 3.33073 4.0002 3.33073C4.17774 3.33073 4.348 3.40126 4.47354 3.5268L8.0002 7.06013L11.5269 3.5268C11.6524 3.40126 11.8227 3.33073 12.0002 3.33073C12.1777 3.33073 12.348 3.40126 12.4735 3.5268C12.5991 3.65233 12.6696 3.82259 12.6696 4.00013C12.6696 4.17766 12.5991 4.34793 12.4735 4.47346L8.9402 8.00013L12.4735 11.5268Z" fill="currentColor"/></svg>';
+
+
+    var sheetStage  = document.getElementById('lw-sheet-stage');
+    var scrim       = document.getElementById('lw-scrim');
+    var sheet       = document.getElementById('lw-sheet');
+    var dragHandle  = document.getElementById('lws-drag');
+    var questionWrap= document.getElementById('lws-question-wrap');
+    var options     = Array.prototype.slice.call(document.querySelectorAll('.lws-option'));
+    var resultPane  = document.getElementById('lws-result');
+    var resultImg   = document.getElementById('lws-result-img');
+    var resultCap   = document.getElementById('lws-result-caption');
+    var toast       = document.getElementById('lws-toast');
+    var toastText   = document.getElementById('lws-toast-text');
+
+    // Word Guess (wordle) sheet element refs -- see the big block near the bottom of this script for its
+    // game logic; declared here alongside the trivia sheet's own refs since openSheet()/closeSheet()/drag
+    // need both sheets' elements up front.
+    var wwSheet      = document.getElementById('lww-sheet');
+    var wwDragHandle = document.getElementById('lww-drag');
+    var wwGrid       = document.getElementById('lww-grid');
+    var wwKeyboard   = document.getElementById('lww-keyboard');
+
+    var lastSelectedBtn = null;      // the actual answer button tapped on the last completed play -- kept so
+                                      // "Review Your Game" can reopen to that real answered state (see the
+                                      // designer's own reference screenshot: the question view with the answer
+                                      // reveal still showing, not the win/loss screen this build first guessed)
+    // Per direct correction: the card's streak fill/color must not change while the result is still showing in
+    // the sheet -- only once the sheet is actually dismissed and the person is back on the home screen. So a
+    // completed play is held here as a pending update rather than applied immediately, and closeSheet() is what
+    // actually fills it in (after its own further pause -- see FILL_IN_DELAY_MS below).
+    var pendingStreakUpdate = null;
+    // Deliberate pause between the sheet finishing its close animation and the card's completed state filling
+    // in, per direct instruction -- the update should land as its own distinct beat after the person is back
+    // on the home screen, not immediately once the sheet is gone.
+    var FILL_IN_DELAY_MS = 450;
+
+    // (card removed) -- the app owns the home-screen card; these just keep the game flows' own bookkeeping.
+    var playedToday = false;
+    function setCTA(played) { playedToday = !!played; }
+
+    // ---- Play bottom sheet: open / close, per sidearm-motion-standard.md §5 ----
+    // Generalized to take the sheet element as a parameter (per the new Word Guess variant sharing this same
+    // overlay/scrim mechanism) rather than assuming the trivia sheet -- activeSheetEl remembers which one is
+    // actually open so closeSheet(), the scrim click, Escape, and drag-to-dismiss all work on the right one
+    // without each needing to know which game is active.
+    var lastTrigger = null;
+    var activeSheetEl = sheet;
+    function _openSheet(sheetEl) {
+      activeSheetEl = sheetEl || sheet;
+      lastTrigger = document.activeElement;
+      sheetStage.setAttribute('data-active', 'true');
+      scrim.removeAttribute('data-closing'); activeSheetEl.removeAttribute('data-closing');
+      scrim.setAttribute('data-open', 'true'); activeSheetEl.setAttribute('data-open', 'true');
+      document.addEventListener('keydown', onKeydown);
+    }
+    function _closeSheet() {
+      var sheetEl = activeSheetEl;
+      sheetEl.setAttribute('data-closing', 'true'); scrim.setAttribute('data-closing', 'true');
+      sheetEl.setAttribute('data-open', 'false'); scrim.setAttribute('data-open', 'false');
+      document.removeEventListener('keydown', onKeydown);
+      var outMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-sheet-out')) || 240;
+      setTimeout(function () {
+        sheetEl.removeAttribute('data-closing'); scrim.removeAttribute('data-closing');
+        sheetEl.removeAttribute('data-dragging'); sheetEl.style.transform = '';
+        sheetStage.removeAttribute('data-active');
+      }, outMs);
+      if (lastTrigger) lastTrigger.focus();
+      // The streak/flame fill-in only ever happens here, on actual dismissal -- never while the result is
+      // still showing behind the sheet -- and only after its own further pause (FILL_IN_DELAY_MS), on top of
+      // the sheet's own close animation (outMs), so it reads as a distinct beat once the person is actually
+      // back on the home screen. The CTA itself already changed earlier (see answer()), so this delay and the
+      // animation it leads into are purely about the streak/flame. A "Review Your Game" reopen (nothing
+      // pending) dismisses with no card change at all, since that streak was already filled in on an earlier
+      // close.
+      pendingStreakUpdate = null;
+    }
+    function onKeydown(e) { if (e.key === 'Escape') closeSheet(); }
+    scrim.addEventListener('click', closeSheet);
+
+    // ---- inline toast: enters sliding down from the top edge of the sheet into position, exits the reverse
+    // way, per direct instruction -- entry decelerates, exit accelerates (sidearm-motion-standard.md §1's own
+    // "entry decelerates, exit accelerates" principle, applied here as this project's closest existing match
+    // since §7's own toast spec is written for a toast anchored to a screen edge, not one centered inside a
+    // sheet's content). Kept to transform + opacity only, per that doc's 60fps-safe rule.
+    var toastTimer = null;
+    function openToast(type, text) {
+      clearTimeout(toastTimer);
+      toast.setAttribute('data-type', type);
+      toastText.textContent = text;
+      toast.removeAttribute('data-closing');
+      // force layout so the browser registers the "closed" starting position before animating to "open" --
+      // otherwise a toast re-opened immediately after closing can skip straight to its resting state.
+      void toast.offsetWidth;
+      toast.setAttribute('data-open', 'true');
+    }
+    function closeToast() {
+      clearTimeout(toastTimer);
+      if (toast.getAttribute('data-open') !== 'true') return;
+      toast.setAttribute('data-closing', 'true');
+      toast.setAttribute('data-open', 'false');
+      var outMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-base')) || 250;
+      toastTimer = setTimeout(function () { toast.removeAttribute('data-closing'); }, outMs);
+    }
+
+    function resetQuestion() {
+      questionWrap.style.display = ''; questionWrap.classList.remove('lws-fade-out');
+      resultPane.setAttribute('data-active', 'false'); resultPane.style.display = 'none';
+      closeToast();
+      options.forEach(function (btn) {
+        btn.removeAttribute('data-state'); btn.disabled = false;
+        btn.querySelectorAll('.lws-option-icon').forEach(function (i) { i.remove(); });
+      });
+    }
+
+    // Swaps straight to the result pane, already faded in -- used when there's no preceding question-screen
+    // fade to sequence after (e.g. a fresh "Review Your Game" reopen lands here with the sheet's own slide-up
+    // doing the reveal instead). The live in-sheet answer → result transition uses showResult() below instead,
+    // which sequences this after fading the question screen out first.
+    function setResultPane(won) {
+      resultImg.src = won ? WIN_SRC : LOSS_SRC;
+      resultImg.alt = won ? 'Win' : 'Loss';
+      resultCap.textContent = won ? 'Well done!' : 'Better luck next time!';
+      questionWrap.style.display = 'none';
+      resultPane.style.display = 'flex';
+      void resultPane.offsetWidth; // force a reflow so the opacity transition below actually animates from 0
+      resultPane.setAttribute('data-active', 'true');
+    }
+
+    // Per direct instruction: quicker, and an actual fade rather than the previous instant cut. The answered
+    // question screen fades out first (--motion-fast), then the result pane swaps in and fades in on its own
+    // transition -- see the CSS comment on .lws-question-wrap for why this is sequential rather than a true
+    // simultaneous crossfade.
+    function showResult(won) {
+      var fadeMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-fast')) || 150;
+      questionWrap.classList.add('lws-fade-out');
+      setTimeout(function () { setResultPane(won); }, fadeMs);
+    }
+
+    // Timing confirmed from the "Flows - Trivia" frames' own development annotations (node 4426:1524780's
+    // toast layer: "Toast appears after slight delay."; node 4426:1524800's result container: "Sheet changes
+    // to finish screen automatically after delay.") -- three distinct beats, not one simultaneous update:
+    // 1) answer tapped → option colors/icons reveal immediately  2) toast fades in a short beat later
+    // 3) sheet auto-advances to the win/loss result after a further hold. Durations themselves aren't given
+    // literal ms in Figma (a static frame can't carry that), so the reveal→toast gap uses --motion-base (the
+    // project's own "toasts, dropdowns, fades" token); the hold before the result swap was shortened from
+    // sidearm-motion-standard.md §7's own ~2500ms toast convention to 1400ms per direct instruction ("quicker").
+    // Applies the answered-state styling to all four options for one specific pick, per the designer's own
+    // reference screenshot: the correct option always shows the system success/green treatment (that part
+    // never varies), the tapped option shows the danger/red treatment ONLY when it wasn't the correct one
+    // (when the person answered correctly, their pick IS the correct option already shown in green, so the
+    // error color simply never applies -- not a separate case to additionally style), and the remaining two
+    // options sit dimmed/unselected either way. Shared by a live answer (answer(), below) and by "Review Your
+    // Game" reopening to how the person actually answered (see playBtn's own click handler).
+    function applyAnswerVisual(selectedBtn) {
+      var correct = selectedBtn.getAttribute('data-correct') === 'true';
+      options.forEach(function (btn) {
+        btn.disabled = true;
+        if (btn === selectedBtn) {
+          btn.setAttribute('data-state', correct ? 'correct' : 'incorrect');
+        } else if (btn.getAttribute('data-correct') === 'true') {
+          btn.setAttribute('data-state', correct ? 'unselected' : 'correct');
+        } else {
+          btn.setAttribute('data-state', 'unselected');
+        }
+        btn.querySelectorAll('.lws-option-icon').forEach(function (i) { i.remove(); }); // clear a stale icon before re-adding
+        if (btn.getAttribute('data-state') === 'correct') {
+          var i = document.createElement('span'); i.className = 'lws-option-icon'; i.innerHTML = ICON_COMPLETE; btn.appendChild(i);
+        } else if (btn.getAttribute('data-state') === 'incorrect') {
+          var i2 = document.createElement('span'); i2.className = 'lws-option-icon'; i2.innerHTML = ICON_CLOSE_SMALL; btn.appendChild(i2);
+        }
+      });
+      return correct;
+    }
+
+    function answer(selectedBtn) {
+      var correct = applyAnswerVisual(selectedBtn);
+      lastSelectedBtn = selectedBtn;
+
+      var toastDelayMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-base')) || 250;
+      setTimeout(function () {
+        openToast(correct ? 'success' : 'danger', correct ? 'Great Job' : 'Close One');
+      }, toastDelayMs);
+
+      setTimeout(function () {
+        closeToast();
+        showResult(correct);
+        // Per direct instruction, the CTA already reads "Review Your Game" from here -- while the result is
+        // still showing, before the sheet is ever dismissed -- rather than waiting for the same moment the
+        // streak/flame fill in. It's the streak/flame that stays the deferred, animated focus: a streak is
+        // earned for showing up and playing regardless of right or wrong (so it always advances, independent
+        // of `correct`, which only drives the answer styling/toast/win-loss graphic above), but that part of
+        // the card update is held as "pending" and only actually applied in closeSheet(), per the separate
+        // direct correction that the streak fill/color must wait for actual dismissal.
+        setCTA(true);
+        pendingStreakUpdate = true;
+      }, toastDelayMs + 1400); // shortened from 2500ms per direct instruction ("quicker") -- still enough to
+                                // read the answer reveal and toast, just not as long a hold before advancing
+    }
+
+    options.forEach(function (btn) { btn.addEventListener('click', function () { answer(btn); }); });
+
+    // ---- drag-to-dismiss, per sidearm-motion-standard.md §5 ----
+    // Shared by both sheets' own drag handles -- each always drags activeSheetEl, which openSheet() keeps
+    // pointed at whichever sheet is actually open, so this one function serves both games.
+    var dragStartY = null, dragCurrentY = 0, dragSheetHeight = 0;
+    function setupDrag(dragEl) {
+      dragEl.addEventListener('pointerdown', function (e) {
+        if (activeSheetEl.getAttribute('data-open') !== 'true') return;
+        dragStartY = e.clientY; dragSheetHeight = activeSheetEl.getBoundingClientRect().height;
+        activeSheetEl.setAttribute('data-dragging', 'true'); dragEl.setPointerCapture(e.pointerId);
+      });
+      dragEl.addEventListener('pointermove', function (e) {
+        if (dragStartY === null) return;
+        dragCurrentY = Math.max(0, e.clientY - dragStartY);
+        activeSheetEl.style.transform = 'translateY(' + dragCurrentY + 'px)';
+      });
+      function endDrag() {
+        if (dragStartY === null) return;
+        activeSheetEl.removeAttribute('data-dragging');
+        var fraction = dragSheetHeight > 0 ? dragCurrentY / dragSheetHeight : 0;
+        activeSheetEl.style.transform = '';
+        if (fraction > 0.25) closeSheet();
+        dragStartY = null; dragCurrentY = 0;
+      }
+      dragEl.addEventListener('pointerup', endDrag);
+      dragEl.addEventListener('pointercancel', endDrag);
+    }
+    setupDrag(dragHandle);
+    setupDrag(wwDragHandle);
+
+    // ============================================================================================
+    // Word Guess (wordle) -- per direct instruction, a variant game type that swaps with Trivia.
+    // See the CSS comment on .lww-sheet for sourcing/adaptations. Shares the module's existing
+    // streak/flame fill-in mechanics (setCTA/pendingStreakUpdate/fillInNewState) exactly as trivia does --
+    // a streak is earned for playing at all, win or lose, and the fill-in still waits for sheet dismissal.
+    // ============================================================================================
+    var WW_WORD = 'SPORT'; // today's target word. No dictionary/word-list validation of guesses in this
+                            // prototype (flagged in the CSS comment) -- any 5-letter input submits.
+    var wwGuesses = [];     // completed guesses this game, in order
+    var wwCurrentGuess = '';
+    var wwGameOver = false;
+    var wwWon = false;
+    var wwKeyStates = {};   // letter -> best known 'absent'|'present'|'correct', for keyboard recoloring
+    var WW_STATE_RANK = { absent: 0, present: 1, correct: 2 };
+
+    var wwGameWrap  = document.getElementById('lww-game-wrap');
+    var wwHelpPane  = document.getElementById('lww-help');
+    var wwStatsPane = document.getElementById('lww-stats');
+    var wwResultPane= document.getElementById('lww-result');
+    var wwResultImg = document.getElementById('lww-result-img');
+    var wwResultCap = document.getElementById('lww-result-caption');
+    var wwToast     = document.getElementById('lww-toast');
+    var wwToastText = document.getElementById('lww-toast-text');
+    var wwToastTimer= null;
+
+    function buildWordleGrid() {
+      wwGrid.innerHTML = '';
+      for (var r = 0; r < 6; r++) {
+        var row = document.createElement('div'); row.className = 'lww-row';
+        for (var c = 0; c < 5; c++) {
+          var tile = document.createElement('div'); tile.className = 'lww-tile';
+          tile.setAttribute('data-row', r); tile.setAttribute('data-col', c);
+          tile.appendChild(document.createElement('p'));
+          row.appendChild(tile);
+        }
+        wwGrid.appendChild(row);
+      }
+    }
+    var WW_KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+    function buildWordleKeyboard() {
+      wwKeyboard.innerHTML = '';
+      WW_KEY_ROWS.forEach(function (rowStr, i) {
+        var row = document.createElement('div'); row.className = 'lww-key-row';
+        if (i === 2) row.appendChild(wwMakeKey('ENTER', 'Enter', true));
+        rowStr.split('').forEach(function (ch) { row.appendChild(wwMakeKey(ch, ch, false)); });
+        if (i === 2) row.appendChild(wwMakeKey('BACK', 'Back', true));
+        wwKeyboard.appendChild(row);
+      });
+    }
+    function wwMakeKey(key, label, wide) {
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = wide ? 'lww-key lww-key-wide' : 'lww-key';
+      btn.textContent = label; btn.setAttribute('data-key', key);
+      return btn;
+    }
+    buildWordleGrid();
+    buildWordleKeyboard();
+    // Lock the sheet's height once, from its own natural (game-view) content height, per direct instruction
+    // that the sheet itself should never resize when switching to help/stats -- that resize was the real
+    // source of the "jutteryness," not a transition/timing issue. Deferred to the window's load event plus a
+    // animation frame (rather than measured immediately here, which this build tried first): at script-parse
+    // time the web fonts (loaded async from Google Fonts) and the grid's own aspect-ratio tile sizing haven't
+    // necessarily settled yet, so an immediate offsetHeight read could lock in an incomplete, too-small height
+    // -- which reads exactly like "the info screen doesn't show," since its content then has less room than
+    // it actually needs once fonts/layout finish settling. The sheet stays translated off-screen the whole
+    // time regardless of when this runs, so deferring it causes no visible flash.
+    function wwLockSheetHeight() {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          var h = wwSheet.offsetHeight;
+          if (h > 0) wwSheet.style.height = h + 'px';
+        });
+      });
+    }
+    if (document.readyState === 'complete') wwLockSheetHeight();
+    else window.addEventListener('load', wwLockSheetHeight);
+    // ---- help/stats: pop in/out (scale + fade) within that now-fixed sheet, per direct instruction that only
+    // the info display itself should animate, not the sheet around it. ----
+    function wwPopIn(pane) {
+      pane.style.display = 'flex';
+      void pane.offsetWidth; // force reflow so the transition actually animates from the base (opacity:0) state
+      pane.setAttribute('data-active', 'true');
+    }
+    function wwPopOut(pane) {
+      if (pane.getAttribute('data-active') !== 'true') { pane.style.display = 'none'; return; }
+      pane.setAttribute('data-active', 'false');
+      var outMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-fast')) || 150;
+      setTimeout(function () { if (pane.getAttribute('data-active') !== 'true') pane.style.display = 'none'; }, outMs);
+    }
+    wwKeyboard.addEventListener('click', function (e) {
+      var btn = e.target.closest('.lww-key');
+      if (btn) wwHandleKey(btn.getAttribute('data-key'));
+    });
+    document.addEventListener('keydown', function (e) {
+      if (gameVariant !== 'wordle' || wwSheet.getAttribute('data-open') !== 'true') return;
+      if (wwHelpPane.getAttribute('data-active') === 'true' || wwStatsPane.getAttribute('data-active') === 'true') return;
+      var k = e.key.toUpperCase();
+      if (k === 'ENTER') wwHandleKey('ENTER');
+      else if (k === 'BACKSPACE') wwHandleKey('BACK');
+      else if (/^[A-Z]$/.test(k)) wwHandleKey(k);
+    });
+
+    function wwHandleKey(key) {
+      if (wwGameOver) return;
+      if (key === 'ENTER') { wwSubmitGuess(); return; }
+      if (key === 'BACK') { wwCurrentGuess = wwCurrentGuess.slice(0, -1); wwRenderCurrentRow(); return; }
+      if (/^[A-Z]$/.test(key) && wwCurrentGuess.length < 5) { wwCurrentGuess += key; wwRenderCurrentRow(); }
+    }
+    function wwRenderCurrentRow() {
+      var r = wwGuesses.length;
+      for (var c = 0; c < 5; c++) {
+        var tile = wwGrid.querySelector('.lww-tile[data-row="' + r + '"][data-col="' + c + '"]');
+        if (!tile) return;
+        var letter = wwCurrentGuess[c] || '';
+        tile.querySelector('p').textContent = letter;
+        if (letter) tile.setAttribute('data-state', 'typed'); else tile.removeAttribute('data-state');
+      }
+    }
+    // Standard duplicate-letter-safe Wordle scoring: exact matches first, then present-but-wrong-position
+    // drawn only from the target's remaining (not-yet-matched) letters, so a guess with repeated letters never
+    // over-credits them beyond how many times that letter actually appears in the target.
+    function wwEvaluateGuess(guess, target) {
+      var result = new Array(5).fill('absent');
+      var targetArr = target.split(''), guessArr = guess.split(''), used = new Array(5).fill(false);
+      for (var i = 0; i < 5; i++) { if (guessArr[i] === targetArr[i]) { result[i] = 'correct'; used[i] = true; } }
+      for (var i = 0; i < 5; i++) {
+        if (result[i] === 'correct') continue;
+        for (var j = 0; j < 5; j++) {
+          if (!used[j] && targetArr[j] === guessArr[i]) { result[i] = 'present'; used[j] = true; break; }
+        }
+      }
+      return result;
+    }
+    function wwSubmitGuess() {
+      if (wwCurrentGuess.length !== 5) return;
+      var r = wwGuesses.length;
+      var guess = wwCurrentGuess;
+      var states = wwEvaluateGuess(guess, WW_WORD);
+      for (var c = 0; c < 5; c++) {
+        (function (c) {
+          setTimeout(function () {
+            var tile = wwGrid.querySelector('.lww-tile[data-row="' + r + '"][data-col="' + c + '"]');
+            tile.classList.add('lww-reveal');
+            tile.setAttribute('data-state', states[c]);
+            var letter = guess[c];
+            if (!wwKeyStates[letter] || WW_STATE_RANK[states[c]] > WW_STATE_RANK[wwKeyStates[letter]]) {
+              wwKeyStates[letter] = states[c];
+              var keyBtn = wwKeyboard.querySelector('.lww-key[data-key="' + letter + '"]');
+              if (keyBtn) keyBtn.setAttribute('data-state', states[c]);
+            }
+          }, c * 120);
+        })(c);
+      }
+      wwGuesses.push(guess);
+      wwCurrentGuess = '';
+      var won = guess === WW_WORD;
+      var lost = !won && wwGuesses.length >= 6;
+      if (!won && !lost) return;
+      wwGameOver = true; wwWon = won;
+      var revealDoneMs = 5 * 120 + 400;
+      setTimeout(function () { wwOpenToast(won ? 'success' : 'danger', won ? 'Great Job' : 'Close One'); }, revealDoneMs + 150);
+      setTimeout(function () {
+        wwCloseToast();
+        wwSetResultPane(won);
+        // Same rules as trivia: CTA already changes here (before dismissal); streak/flame fill-in stays
+        // deferred to actual sheet dismissal (see closeSheet()).
+        setCTA(true);
+        pendingStreakUpdate = true;
+      }, revealDoneMs + 150 + 1400);
+    }
+    function wwOpenToast(type, text) {
+      clearTimeout(wwToastTimer);
+      wwToast.setAttribute('data-type', type); wwToastText.textContent = text;
+      wwToast.removeAttribute('data-closing');
+      void wwToast.offsetWidth;
+      wwToast.setAttribute('data-open', 'true');
+    }
+    function wwCloseToast() {
+      clearTimeout(wwToastTimer);
+      if (wwToast.getAttribute('data-open') !== 'true') return;
+      wwToast.setAttribute('data-closing', 'true'); wwToast.setAttribute('data-open', 'false');
+      var outMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-fast')) || 150;
+      wwToastTimer = setTimeout(function () { wwToast.removeAttribute('data-closing'); }, outMs);
+    }
+    function wwSetResultPane(won) {
+      wwResultImg.src = won ? WIN_SRC : LOSS_SRC;
+      wwResultImg.alt = won ? 'Win' : 'Loss';
+      wwResultCap.textContent = won ? 'Well done!' : 'Better luck next time!';
+      wwGameWrap.style.display = 'none';
+      wwResultPane.style.display = 'flex';
+      void wwResultPane.offsetWidth;
+      wwResultPane.setAttribute('data-active', 'true');
+    }
+    // Returning to the game/result view is instant (no pop) -- per direct instruction, only the info display
+    // itself pops in; the game view is the sheet's own "resting" state, not a separate thing animating in.
+    function wwShowGameOrResult() {
+      wwPopOut(wwHelpPane);
+      wwPopOut(wwStatsPane);
+      if (wwGameOver) {
+        wwGameWrap.style.display = 'none';
+        wwResultPane.style.display = 'flex'; wwResultPane.setAttribute('data-active', 'true');
+      } else {
+        wwResultPane.style.display = 'none'; wwResultPane.setAttribute('data-active', 'false');
+        wwGameWrap.style.display = '';
+      }
+    }
+    document.getElementById('lww-help-btn').addEventListener('click', function () {
+      wwGameWrap.style.display = 'none';
+      wwResultPane.style.display = 'none'; wwResultPane.setAttribute('data-active', 'false');
+      wwPopOut(wwStatsPane);
+      wwPopIn(wwHelpPane);
+    });
+    document.getElementById('lww-help-back').addEventListener('click', wwShowGameOrResult);
+    document.getElementById('lww-stats-btn').addEventListener('click', function () {
+      wwGameWrap.style.display = 'none';
+      wwResultPane.style.display = 'none'; wwResultPane.setAttribute('data-active', 'false');
+      wwPopOut(wwHelpPane);
+      wwPopIn(wwStatsPane);
+    });
+    document.getElementById('lww-stats-back').addEventListener('click', wwShowGameOrResult);
+
+    function wwResetGame() {
+      wwGuesses = []; wwCurrentGuess = ''; wwGameOver = false; wwWon = false; wwKeyStates = {};
+      buildWordleGrid();
+      wwKeyboard.querySelectorAll('.lww-key').forEach(function (k) { k.removeAttribute('data-state'); });
+      wwPopOut(wwHelpPane); wwPopOut(wwStatsPane);
+      wwResultPane.setAttribute('data-active', 'false'); wwResultPane.style.display = 'none';
+      wwGameWrap.style.display = '';
+      wwCloseToast();
+    }
+    // "Review Your Game" -- per the same direct correction already applied to trivia, reopens to how the
+    // person actually played (their full completed board, instantly, no reveal animation or toast replay),
+    // not straight to the win/loss screen.
+    function wwReopenReview() {
+      wwPopOut(wwHelpPane); wwPopOut(wwStatsPane);
+      wwResultPane.setAttribute('data-active', 'false'); wwResultPane.style.display = 'none';
+      wwGameWrap.style.display = '';
+      buildWordleGrid();
+      wwGuesses.forEach(function (guess, r) {
+        var states = wwEvaluateGuess(guess, WW_WORD);
+        for (var c = 0; c < 5; c++) {
+          var tile = wwGrid.querySelector('.lww-tile[data-row="' + r + '"][data-col="' + c + '"]');
+          tile.querySelector('p').textContent = guess[c];
+          tile.setAttribute('data-state', states[c]);
+        }
+      });
+      wwKeyboard.querySelectorAll('.lww-key').forEach(function (k) {
+        var letter = k.getAttribute('data-key');
+        if (wwKeyStates[letter]) k.setAttribute('data-state', wwKeyStates[letter]); else k.removeAttribute('data-state');
+      });
+    }
+
+    // ---- Daily Play — Game variant control: swaps the module's own game row (icon + title) and decides
+    // which sheet Play Now/Review Your Game opens, per direct instruction ("add variant game dropdown along
+    // side the daily play -- cover dropdown"). Both games share this module's one streak/played state --
+    // switching the variant changes which game is being offered, not a second parallel game to track. ----
+    // =====================================================================================================
+    // DRAWER-ONLY WEB VIEW: host layer + LiveLike wiring
+    // The home-screen card lives in the native app. This page is just the bottom drawer: it opens itself as
+    // soon as it loads, runs the game, and reports back to the app through postNative() (see messages below).
+    //   -> app:  dailyplay:ready | :sheet {open} | :game_completed {game,data} | :streak {state,count,msLeft,timer}
+    //            | :resize {height} | :close | :error {where,message}
+    //   <- app:  postMessage({type:'dailyplay:config', school, theme, game, accessToken})  or  window.DailyPlay.set({...})
+    // Variants are URL params too:  ?school=rockmount|storm  &theme=light|dark  &game=trivia|wordle
+    //   &live=0 (no LiveLike calls; prototype trivia)  &accessToken=<LiveLike profile token>  &gameId=<override>
+    // =====================================================================================================
+    var LL = {
+      clientId: 'IdeCs4AQbHAd86xf6SwHgnmhNkcM2jEgww1OAQ4v',   // "Texas Tech Prod" LiveLike application
+      gameId:   'G-01J98XY718P2DYDE12CFXWCBBY',                  // Texas Tech trivia game (texastech.com/arcade)
+      api:      'https://cf-blast.livelikecdn.com/api/v1/',
+      sdk:      'https://arcade-web.livelikecdn.com/trivia-1.20.0.js',
+      progressActionKey: 'game-completed',                       // the live "Daily Play Streak" progress action
+      atRiskHours: 3
+    };
+
+    // ---- pure logic (no DOM / network): LiveLike user-streak record -> streak state the app's card shows ----
+    function dayParts(ms, tz) {
+      var p = {};
+      new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+        .formatToParts(ms).forEach(function (x) { p[x.type] = parseInt(x.value, 10); });
+      return p;
+    }
+    function dayNumber(ms, tz) { var p = dayParts(ms, tz); return Math.round(Date.UTC(p.year, p.month - 1, p.day) / 86400000); }
+    function msLeftToday(ms, tz) { var p = dayParts(ms, tz); return 86400000 - ((p.hour * 3600 + p.minute * 60 + p.second) * 1000); }
+    function timerText(msLeft) {
+      var h = Math.floor(msLeft / 3600000);
+      if (h >= 1) return h + (h === 1 ? ' hour left' : ' hours left');
+      var m = Math.max(1, Math.ceil(msLeft / 60000));
+      return m + (m === 1 ? ' minute left' : ' minutes left');
+    }
+    function computeCardState(us, tz, nowMs, atRiskHours) {
+      var left = msLeftToday(nowMs, tz);
+      var out = { state: 'none', count: 0, msLeft: left, timer: timerText(left) };
+      if (!us) return out;
+      var dead = us.status === 'broken' || us.status === 'streak_expired' || us.status === 'pending_reset';
+      var gap = us.last_activity ? dayNumber(nowMs, tz) - dayNumber(Date.parse(us.last_activity), tz) : 99;
+      if (dead || gap >= 2 || !us.current_streak_length) return out;
+      out.count = us.current_streak_length;
+      if (gap === 0) { out.state = out.count <= 1 ? 'started' : 'continued'; }
+      else { out.state = (us.status !== 'paused' && left <= atRiskHours * 3600000) ? 'at-risk' : 'active'; }
+      return out;
+    }
+
+    // ---- native bridge: every way a mobile web view can talk to its host app ----
+    function postNative(msg) {
+      msg.source = 'daily-play';
+      try { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(msg)); } catch (e) {}
+      try { if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.dailyPlay) window.webkit.messageHandlers.dailyPlay.postMessage(msg); } catch (e) {}
+      try { if (window.DailyPlayAndroid && window.DailyPlayAndroid.postMessage) window.DailyPlayAndroid.postMessage(JSON.stringify(msg)); } catch (e) {}
+      try { if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); } catch (e) {}
+    }
+
+    // ---- variants (replace the old dropdowns) ----
+    var hsPage = document.getElementById('hs-page');
+    var schoolNames = { rockmount: 'Rockmount', storm: 'Storm' };
+    var lwsTitleEl = document.getElementById('lws-title'), lwwTitleEl = document.getElementById('lww-title');
+    function setSchool(v) {
+      if (!schoolNames[v]) return; hsPage.setAttribute('data-school', v);
+      lwsTitleEl.textContent = schoolNames[v] + ' Trivia'; lwwTitleEl.textContent = schoolNames[v] + ' Word Guess';
+    }
+    function setTheme(v) { if (v === 'light' || v === 'dark') hsPage.setAttribute('data-theme', v); }
+    var gameVariant = 'trivia';
+    function setGame(v) { if (v === 'trivia' || v === 'wordle') gameVariant = v; }
+
+    // ---- LiveLike session: app resource -> profile -> periodic streak definition -> user streak ----
+    var P = new URLSearchParams(window.location.search);
+    var cfgToken = P.get('accessToken') || null;
+    var session = { app: null, profile: null, streakDef: null, tz: 'America/Chicago', ready: false, promise: null };
+    var liveEnabled = P.get('live') !== '0';
+    function ajax(url, opts) {
+      opts = opts || {}; var h = { 'Accept': 'application/json' };
+      if (opts.token) h.Authorization = 'Bearer ' + opts.token;
+      if (opts.body) h['Content-Type'] = 'application/json';
+      return fetch(url, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined })
+        .then(function (r) { if (!r.ok) throw new Error(r.status + ' ' + url); return r.json(); });
+    }
+    function lsKey() { return 'livelike-user-auth-' + LL.clientId; }  // same key LiveLike's own SDK uses
+    function getProfile(app) {
+      if (cfgToken) return ajax(app.profile_url, { token: cfgToken }).then(function (p) { p.access_token = cfgToken; return p; });
+      try { var c = JSON.parse(localStorage.getItem(lsKey())); if (c && c.id && c.access_token) return Promise.resolve(c); } catch (e) {}
+      return ajax(app.profile_url, { method: 'POST', body: {} }).then(function (p) {   // anonymous profile, cached
+        try { localStorage.setItem(lsKey(), JSON.stringify(p)); } catch (e) {} return p; });
+    }
+    function initLiveLike() {
+      if (session.promise) return session.promise;
+      session.promise = ajax(LL.api + 'applications/' + LL.clientId + '/').then(function (app) {
+        session.app = app;
+        return Promise.all([
+          getProfile(app),
+          ajax(app.periodic_streaks_url + '?client_id=' + LL.clientId + '&progress_action_key=' + LL.progressActionKey)
+            .then(function (r) { return (r.results || []).filter(function (s) { return s.status === 'live'; })[0] || null; })
+        ]);
+      }).then(function (a) {
+        session.profile = a[0]; session.streakDef = a[1];
+        if (a[1] && a[1].timezone) session.tz = a[1].timezone;
+        session.ready = true; return session;
+      });
+      session.promise.catch(function (e) { session.promise = null; console.warn('[DailyPlay] LiveLike init failed', e); postNative({ type: 'dailyplay:error', where: 'init', message: String(e && e.message || e) }); });
+      return session.promise;
+    }
+    function fetchUserStreak() {
+      return initLiveLike().then(function (s) {
+        var q = s.streakDef ? '?streak_id=' + s.streakDef.id : '';
+        return ajax(LL.api + 'profiles/' + s.profile.id + '/user-streaks/' + q, { token: s.profile.access_token });
+      }).then(function (r) {
+        var list = (r.results || []).slice().sort(function (a, b) { return Date.parse(b.last_activity || 0) - Date.parse(a.last_activity || 0); });
+        return list[0] || null;
+      });
+    }
+    // Read the real streak and hand it to the app, which owns the home-screen card.
+    function reportStreak() {
+      if (!liveEnabled) return Promise.resolve(null);
+      return fetchUserStreak().then(function (us) {
+        var st = computeCardState(us, session.tz, Date.now(), LL.atRiskHours);
+        postNative({ type: 'dailyplay:streak', state: st.state, count: st.count, msLeft: st.msLeft, timer: st.timer });
+        return st;
+      }).catch(function (e) { console.warn('[DailyPlay] streak read failed', e); postNative({ type: 'dailyplay:error', where: 'streak', message: String(e && e.message || e) }); return null; });
+    }
+
+    // ---- LiveLike trivia (<ll-trivia> web component, exactly as texastech.com/arcade loads it) ----
+    var liveHost = document.getElementById('lws-live');
+    var sdkPromise = null;
+    function loadSdk() {
+      if (customElements.get('ll-trivia')) return Promise.resolve();
+      if (!sdkPromise) sdkPromise = new Promise(function (res, rej) {
+        var s = document.createElement('script'); s.type = 'module'; s.src = LL.sdk; s.onerror = function () { rej(new Error('SDK failed to load')); };
+        document.head.appendChild(s);
+        Promise.race([customElements.whenDefined('ll-trivia'), new Promise(function (_, r) { setTimeout(function () { r(new Error('SDK timeout')); }, 12000); })]).then(res, rej);
+      });
+      return sdkPromise;
+    }
+    function liveMsg(t) { liveHost.innerHTML = '<p class="lws-live-msg">' + t + '</p>'; }
+    function mountLive() {
+      liveMsg('Loading…');
+      return Promise.all([loadSdk(), initLiveLike()]).then(function () {
+        liveHost.innerHTML = '';
+        var el = document.createElement('ll-trivia');
+        el.className = 'll-trivia-host'; el.setAttribute('data-animations', 'on');
+        el.accessToken = session.profile.access_token; el.profileId = session.profile.id;
+        el.clientId = LL.clientId; el.gameId = P.get('gameId') || LL.gameId;
+        liveHost.appendChild(el); return true;
+      }).catch(function (e) { console.warn('[DailyPlay] live trivia unavailable', e); liveMsg('Trivia is unavailable right now. Please try again.'); return false; });
+    }
+    function unmountLive() { liveHost.innerHTML = ''; }
+    var completedThisOpen = false;
+    // LiveLike's trivia component announces completion on window ('analytics-event'; same hook the arcade page uses).
+    // The streak advances on COMPLETION (not score); LiveLike records it server-side, so poll briefly for it.
+    window.addEventListener('analytics-event', function (e) {
+      var d = e.detail || {}; if (d.eventName !== 'game_completed') return;
+      completedThisOpen = true; setCTA(true);
+      postNative({ type: 'dailyplay:game_completed', game: 'trivia', data: d.eventData || null });
+      var tries = 0; (function poll() { reportStreak().then(function (st) {
+        if ((!st || (st.state !== 'started' && st.state !== 'continued')) && ++tries < 4) setTimeout(poll, 1500); }); })();
+    });
+
+    // ---- drawer lifecycle: opens by itself; closing tells the app to dismiss the web view ----
+    function openSheet(el) { _openSheet(el); postNative({ type: 'dailyplay:sheet', open: true }); }
+    function closeSheet() {
+      _closeSheet(); postNative({ type: 'dailyplay:sheet', open: false });
+      var outMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-sheet-out')) || 240;
+      setTimeout(function () {
+        if (activeSheetEl === sheet) unmountLive();
+        if (completedThisOpen) reportStreak();            // final real number for the app's card
+        postNative({ type: 'dailyplay:close', completed: completedThisOpen });
+        completedThisOpen = false;
+      }, outMs + 30);
+    }
+    function openGame() {
+      if (gameVariant === 'wordle') { if (playedToday) { wwReopenReview(); } else { wwResetGame(); } openSheet(wwSheet); return; }
+      if (liveEnabled) { sheet.setAttribute('data-live', 'true'); mountLive(); openSheet(sheet); return; }   // LiveLike restores a finished game itself
+      sheet.removeAttribute('data-live');
+      if (playedToday) {
+        resultPane.setAttribute('data-active', 'false'); resultPane.style.display = 'none';
+        questionWrap.style.display = ''; questionWrap.classList.remove('lws-fade-out');
+        if (lastSelectedBtn) applyAnswerVisual(lastSelectedBtn);
+      } else { resetQuestion(); }
+      openSheet(sheet);
+    }
+    if (window.ResizeObserver) new ResizeObserver(function () { postNative({ type: 'dailyplay:resize', height: Math.ceil(activeSheetEl.getBoundingClientRect().height) }); }).observe(sheet);
+
+    // ---- variant entry points: URL params, native postMessage, JS API ----
+    function applyConfig(c) {
+      if (!c) return;
+      if (c.school) setSchool(c.school); if (c.theme) setTheme(c.theme); if (c.game) setGame(c.game);
+      if (c.accessToken && c.accessToken !== cfgToken) { cfgToken = c.accessToken; session.promise = null; session.ready = false; }
+    }
+    window.DailyPlay = { set: applyConfig, open: openGame, close: closeSheet, refreshStreak: reportStreak,
+      state: function () { return { school: hsPage.getAttribute('data-school'), theme: hsPage.getAttribute('data-theme'), game: gameVariant }; } };
+    function onMsg(e) { var d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; } if (d && d.type === 'dailyplay:config') applyConfig(d); }
+    window.addEventListener('message', onMsg); document.addEventListener('message', onMsg);   // (document: react-native-webview on Android)
+
+    setSchool(P.get('school') || 'rockmount'); setTheme(P.get('theme') || 'light'); setGame(P.get('game') || 'trivia');
+    if (liveEnabled) reportStreak();                     // app can show the real streak even before a game is played
+    postNative({ type: 'dailyplay:ready' });
+    // let first paint land, then slide the drawer up (the app has already decided to show this view)
+    requestAnimationFrame(function () { requestAnimationFrame(openGame); });
+
+    if (typeof module !== 'undefined') module.exports = { computeCardState: computeCardState, timerText: timerText };
+
+  })();
+
+</script>
+</body>
+</html>
