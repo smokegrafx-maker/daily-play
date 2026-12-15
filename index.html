@@ -298,25 +298,23 @@
   .lw-sponsor-size.has-img { background:transparent; }
   .lw-sponsor-size.has-img img { max-width:100%; max-height:100%; object-fit:contain; display:block; }
   * { box-sizing:border-box; }
-  html,body { margin:0; padding:0; height:100%; background:transparent; font-family:'Hind',sans-serif; color:#1d1d1d; -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
-  /* ---- drawer-only web view: the page IS the bottom sheet over a transparent background ---- */
-  .hs-page { position:fixed; inset:0; background:transparent; font-family:var(--font-paragraph); color:var(--safe); overflow:hidden; }
-  .lw-sheet-stage { position:absolute; inset:0; z-index:30; pointer-events:none; overflow:hidden; }
-  .lw-sheet-stage[data-active="true"] { pointer-events:auto; }
-  /* sheet: phones fill the width; wider screens get a centred column (left/right 0 + auto margins keeps the
-     slide/drag transforms untouched). Heights stay the prototype's own (trivia 428px, Word Guess content-driven,
-     both capped at 92% of the view) -- tablets only get a little more room for the live trivia. */
-  .lw-sheet { left:0; right:0; margin-inline:auto; width:min(100%,560px); padding-bottom:calc(28px + env(safe-area-inset-bottom,0px)); }
-  @media (min-width:600px) {
-    .lw-sheet { width:min(100%,600px); height:min(520px,92%); padding-inline:24px; border-radius:var(--radius-5xl); bottom:max(16px,env(safe-area-inset-bottom,0px)); padding-bottom:28px; }
-    .lww-sheet { height:auto; }
-    .lww-grid { max-width:340px; }
-    .lww-keyboard { width:420px; }
-  }
-  /* a closed sheet must not peek above the floating tablet position */
-  .lw-sheet:not([data-open="true"]):not([data-closing="true"]) { visibility:hidden; }
-  @media (min-width:900px) { .lw-sheet { width:640px; } }
-  @media (max-height:520px) { .lw-sheet { height:auto; min-height:min(300px,92%); } }
+  html,body { margin:0; padding:0; min-height:100%; background:#fff; font-family:'Hind',sans-serif; color:#1d1d1d; -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
+  body:has(.hs-page[data-theme="dark"]) { background:#1d1d1d; }
+  /* ---- web view PAGE layout (not a pop-up): content starts at the top of the page and is centred in a
+     440px column (padding 10/24/16), like the reference page. The sheet markup/design is unchanged; only its
+     bottom-sheet positioning, scrim, slide animation and drag-to-dismiss are switched off. ---- */
+  .hs-page { position:static; min-height:100vh; background:var(--background); font-family:var(--font-paragraph); color:var(--safe); overflow:visible; }
+  .hs-page .lw-sheet-stage { position:static; inset:auto; overflow:visible; pointer-events:auto; z-index:auto; }
+  .hs-page .lw-scrim { display:none; }
+  .hs-page .lw-sheet { position:relative; left:auto; right:auto; bottom:auto; margin:0 auto; width:100%; max-width:440px; height:auto; max-height:none; min-height:0;
+    border-radius:0; box-shadow:none; background:transparent; transform:none !important; transition:none !important; opacity:1 !important; touch-action:auto; overflow:visible;
+    padding:10px 24px calc(16px + env(safe-area-inset-bottom,0px)); }
+  .hs-page .lw-sheet:not([data-page-active]) { display:none; }
+  .hs-page .lw-sheet[data-page-active] { visibility:visible !important; }
+  .hs-page .lws-drag { pointer-events:none; cursor:default; }
+  .hs-page .lww-grid { max-width:340px; }
+  /* in page flow the question/result blocks size to their content (the bottom sheet gave them a fixed height to fill) */
+  .hs-page .lws-question-wrap, .hs-page .lws-result { flex:0 0 auto; max-width:none; }
   /* neutral message state (loading / next game date / error) reuses the designed question block */
   .lws-question-wrap[data-empty="true"] .lws-options { display:none; }
   .lws-question-wrap[data-empty="true"] .lws-question { text-align:center; margin:auto 0; }
@@ -1227,7 +1225,7 @@
     }
 
     // ---- drawer lifecycle: opens by itself; closing tells the app to dismiss the web view ----
-    function openSheet(el) { _openSheet(el); postNative({ type: 'dailyplay:sheet', open: true }); }
+    function openSheet(el) { el.setAttribute('data-page-active', 'true'); _openSheet(el); postNative({ type: 'dailyplay:sheet', open: true }); }
     function closeSheet() {
       _closeSheet(); postNative({ type: 'dailyplay:sheet', open: false });
       var outMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-sheet-out')) || 240;
