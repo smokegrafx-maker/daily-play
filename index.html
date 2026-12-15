@@ -292,6 +292,11 @@
   .btn-ghost { background:transparent; color:var(--brand-safe); border:none; text-decoration:none; }
 
 
+  /* LiveLike branding images (logo + sponsor) replace the placeholders, same slots */
+  .lws-main-logo.has-img { width:24px; height:24px; }
+  .lws-main-logo.has-img img { width:100%; height:100%; object-fit:contain; display:block; }
+  .lw-sponsor-size.has-img { background:transparent; }
+  .lw-sponsor-size.has-img img { max-width:100%; max-height:100%; object-fit:contain; display:block; }
   * { box-sizing:border-box; }
   html,body { margin:0; padding:0; height:100%; background:transparent; font-family:'Hind',sans-serif; color:#1d1d1d; -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
   /* ---- drawer-only web view: the page IS the bottom sheet over a transparent background ---- */
@@ -1087,16 +1092,61 @@
       for (var i = 0; i < inst.length; i++) {
         if (Date.parse(inst[i].setting.schedule.publish_time) <= now) cur = inst[i]; else { next = inst[i]; break; }
       }
-      return { current: (cur && cur.active === 'ACTIVE') ? cur : null, nextPublish: next ? Date.parse(next.setting.schedule.publish_time) : null };
+      return { latest: cur, current: (cur && cur.active === 'ACTIVE') ? cur : null, nextPublish: next ? Date.parse(next.setting.schedule.publish_time) : null };
+    }
+
+    // ---- branding from LiveLike: Texas Tech logo, title, sponsor (instance `whitelabel.theme`) ----
+    var brandApplied = false, brandPromise = null, brandOff = !!P.get('school') || P.get('brand') === '0';   // ?school= previews a prototype variant, so it keeps the prototype header
+    function cdnUrl(base, u) { if (!u) return ''; return /^(https?|data):/i.test(u) ? u : (base || 'https://arcade-storage.livelikecdn.com') + u; }
+    function logoOn(theme, slot) {       // honour LiveLike's own per-slot enabled flag when it is set
+      try { var h = theme.screens.qna['1'].header_logos[slot]; if (h && h.enabled === false) return ''; return (h && h.logo_url) || ''; } catch (e) { return ''; }
+    }
+    function brandFrom(d) {
+      var th = (d.whitelabel && d.whitelabel.theme) || {}, base = d.CDN || d.cdn;
+      var brand = logoOn(th, 'left') || th.brand_logo || '', sponsor = logoOn(th, 'right') || th.sponsor_logo || '';
+      if (th.screens && th.screens.qna && th.screens.qna['1'] && th.screens.qna['1'].header_logos) {   // slots exist: only show what LiveLike enables
+        if (!logoOn(th, 'left')) brand = ''; if (!logoOn(th, 'right')) sponsor = '';
+      }
+      var link = ''; (th.custom_attributes || []).forEach(function (a) { if (a.key === 'sponsor_logo_link' && a.value) link = a.value.link || ''; });
+      var school = String(th.theme_name || '').replace(/\s*theme\s*$/i, '').trim();      // "Texas Tech Theme" -> "Texas Tech"
+      return { logo: cdnUrl(base, brand), sponsor: cdnUrl(base, sponsor), sponsorLink: link, school: school };
+    }
+    function applyBrand(b) {
+      if (brandOff || !b) return; brandApplied = true;
+      var name = P.get('title') || (b.school ? b.school : '');
+      if (name) { lwsTitleEl.textContent = name + ' Trivia'; lwwTitleEl.textContent = name + ' Word Guess'; }
+      Array.prototype.forEach.call(document.querySelectorAll('.lws-main-logo'), function (el) {
+        if (!b.logo) return;
+        var im = new Image(); im.alt = ''; im.src = b.logo; el.textContent = ''; el.classList.add('has-img'); el.appendChild(im);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.lws-presented'), function (row) {
+        var box = row.querySelector('.lw-sponsor-size'); if (!box) return;
+        if (!b.sponsor) { row.style.display = 'none'; return; }
+        var im = new Image(); im.alt = 'Sponsor'; im.src = b.sponsor; box.textContent = ''; box.classList.add('has-img'); box.appendChild(im);
+        if (b.sponsorLink) { box.style.cursor = 'pointer'; box.onclick = function () { postNative({ type: 'dailyplay:open_link', url: b.sponsorLink }); try { window.open(b.sponsorLink, '_blank', 'noopener'); } catch (e) {} }; }
+      });
+      postNative({ type: 'dailyplay:brand', school: b.school, logo: b.logo, sponsor: b.sponsor, sponsorLink: b.sponsorLink });
+    }
+    function fetchBrand() {              // header branding without starting a game (Word Guess, or no live trivia)
+      if (brandPromise) return brandPromise;
+      brandPromise = initLiveLike().then(function (s) {
+        var tok = s.profile.access_token;
+        return arcade('GET', ARC2 + 'minigames/instances/' + gameId() + '/list/?application_id=' + LL.clientId + '&all=yes', tok).then(function (l) {
+          var pk = pickInstance(l.results || []), inst = pk.current || pk.latest; if (!inst) return;
+          return arcade('GET', ARC2 + 'minigames/' + gameId() + '/' + inst.instance_id + '/?application_id=' + LL.clientId, tok).then(function (d) { applyBrand(brandFrom(d)); });
+        });
+      }).catch(function (e) { console.warn('[DailyPlay] brand load failed', e); postNative({ type: 'dailyplay:error', where: 'brand', message: String(e && e.message || e) }); });
+      return brandPromise;
     }
     function loadTrivia() {
       return initLiveLike().then(function (s) {
         var tok = s.profile.access_token;
         return arcade('GET', ARC2 + 'minigames/instances/' + gameId() + '/list/?application_id=' + LL.clientId + '&all=yes', tok).then(function (l) {
           var pick = pickInstance(l.results || []);
-          if (!pick.current) return { none: true, nextPublish: pick.nextPublish };
+          if (!pick.current) { fetchBrand(); return { none: true, nextPublish: pick.nextPublish }; }
           var iid = pick.current.instance_id;
           return arcade('GET', ARC2 + 'minigames/' + gameId() + '/' + iid + '/?application_id=' + LL.clientId, tok).then(function (d) {
+            applyBrand(brandFrom(d)); brandPromise = brandPromise || Promise.resolve();
             var pid = (d.program_id && d.program_id.length) ? d.program_id : d.external_id;
             return Promise.all([
               ajax(LL.api + 'programs/' + pid + '/widgets/?page_size=100'),
@@ -1188,7 +1238,7 @@
       }, outMs + 30);
     }
     function openGame() {
-      if (gameVariant === 'wordle') { if (playedToday) { wwReopenReview(); } else { wwResetGame(); } openSheet(wwSheet); return; }
+      if (gameVariant === 'wordle') { fetchBrand(); if (playedToday) { wwReopenReview(); } else { wwResetGame(); } openSheet(wwSheet); return; }
       if (liveEnabled) { startTrivia(); openSheet(sheet); return; }   // designed screens, driven by LiveLike's endpoints
       liveActive = false;
       if (playedToday) {
