@@ -766,8 +766,11 @@
       pane.style.display = 'flex';
       void pane.offsetWidth; // force reflow so the transition actually animates from the base (opacity:0) state
       pane.setAttribute('data-active', 'true');
+      // never depend on the fade finishing: if a web view throttles rendering/transitions, still show the screen
+      clearTimeout(pane._pf); pane._pf = setTimeout(function () { if (pane.getAttribute('data-active') === 'true') { pane.style.opacity = '1'; pane.style.transform = 'none'; } }, 260);
     }
     function wwPopOut(pane) {
+      clearTimeout(pane._pf); pane.style.opacity = ''; pane.style.transform = '';
       if (pane.getAttribute('data-active') !== 'true') { pane.style.display = 'none'; return; }
       pane.setAttribute('data-active', 'false');
       var outMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-fast')) || 150;
@@ -1267,7 +1270,7 @@
               var saved = null; try { var raw = st && st.gamestate && st.gamestate[entry.word_id]; if (raw) saved = JSON.parse(raw); } catch (e) {}
               var dict = null, needDict = det.setting && det.setting.disable_dictionary === false;
               return (needDict && w.allowed_list ? ajax(w.allowed_list).catch(function () { return null; }) : Promise.resolve(null)).then(function (list) {
-                return { none: false, token: tok, instanceId: iid, detail: det, entry: entry, saved: saved, dict: list && list[String(entry.word_len)] ? new Set(list[String(entry.word_len)]) : null,
+                return { none: false, token: tok, instanceId: iid, detail: det, entry: entry, saved: saved, stats: st || {}, dict: list && list[String(entry.word_len)] ? new Set(list[String(entry.word_len)]) : null,
                          attempts: entry.attempts || 6, name: det.display_name || '' };
               });
             });
@@ -1275,6 +1278,36 @@
         });
       });
     }
+
+    // Word Guess statistics screen (the designed Played / Won / Win % + guess-distribution panel), filled from LiveLike's stats record
+    function pad2(n) { n = Math.max(0, n | 0); return n < 10 ? '0' + n : String(n); }
+    function wwRenderStats(st) {
+      st = st || {}; var root = document.getElementById('lww-stats'); if (!root) return;
+      var played = st.games_played || 0, wins = st.wins || 0, loss = st.loss || 0, decided = wins + loss;
+      var nums = root.querySelectorAll('.lww-stat-num');
+      if (nums.length >= 3) { nums[0].textContent = pad2(played); nums[1].textContent = pad2(wins); nums[2].textContent = (decided ? Math.round(wins / decided * 100) : 0) + '%'; }
+      var dist = (st.data && st.data.guess_distribution) || {}, max = 0, i;
+      for (i = 1; i <= 6; i++) max = Math.max(max, dist[i] || 0);
+      Array.prototype.forEach.call(root.querySelectorAll('.lww-dist-row'), function (row, idx) {
+        var n = dist[idx + 1] || 0, bar = row.querySelector('.lww-dist-bar'); if (!bar) return;
+        bar.style.flex = '0 0 ' + (max ? Math.max(20, Math.round(n / max * 100)) : 20) + '%';
+        var sp = bar.querySelector('span'); if (sp) sp.textContent = n;
+      });
+    }
+
+    // Word Guess: the Statistics / How-to-play buttons live in the game view, which is replaced by the result screen once the
+    // game is over -- so a finished (or already-played) game had no way to reach them. Show the same designed icon row on the
+    // result screen and route it to the same two screens.
+    (function () {
+      var src = wwGameWrap.querySelector('.lww-actions'), host = document.getElementById('lww-result'); if (!src || !host) return;
+      var row = src.cloneNode(true);
+      Array.prototype.forEach.call(row.querySelectorAll('[id]'), function (el) { el.removeAttribute('id'); });
+      var b = row.querySelectorAll('button');
+      b[0].addEventListener('click', function () { document.getElementById('lww-stats-btn').click(); });
+      b[1].addEventListener('click', function () { document.getElementById('lww-help-btn').click(); });
+      row.style.cssText = 'align-self:center;';
+      host.insertBefore(row, host.firstChild);
+    })();
     function wwNotice(text) {
       wwGameWrap.style.display = 'none'; wwResultImg.style.display = 'none'; wwResultCap.textContent = text;
       wwResultPane.style.display = 'flex'; void wwResultPane.offsetWidth; wwResultPane.setAttribute('data-active', 'true');
@@ -1291,7 +1324,7 @@
       wwLive = true; W = null; wwResetGame(); wwGameOver = true;         // lock input until today's word has loaded
       return (pre ? Promise.resolve(pre) : loadWord()).then(function (r) {
         if (r.none) { wwNotice(r.next ? 'The next word is on ' + fmtNext(r.next) + '.' : 'Word Guess isn’t available right now.'); return; }
-        W = r; WW_WORD = r.entry.word.toUpperCase();
+        W = r; WW_WORD = r.entry.word.toUpperCase(); wwRenderStats(r.stats);
         if (r.name && !brandOff) { lwwTitleEl.textContent = r.name; }
         var guesses = (r.saved && r.saved.answerBoard || []).map(function (g) { return String(g).toUpperCase(); }).filter(function (g) { return g.length === 5; });
         wwResetGame(); wwGameOver = false;
@@ -1323,6 +1356,9 @@
       if (!over) return;
       completedThisOpen = true;
       arcade('POST', ARC1 + 'minigames/wordle/stats/', tok, { board: wwGuesses.map(function (g) { return g.toLowerCase(); }), game_id: wordGameId(), guessed_at: won ? wwGuesses.length : -1, instance_id: W.instanceId, word_id: W.entry.word_id, word_hash: last.toLowerCase() })
+        .then(function (res) { var fresh = res && res.games_played != null ? res : null;
+          return fresh ? fresh : arcade('GET', ARC1 + 'minigames/instance/' + W.instanceId + '/stats/', tok).catch(function () { return null; }); })
+        .then(function (st) { if (st && st.games_played != null) wwRenderStats(st); })
         .catch(function (e) { postNative({ type: 'dailyplay:error', where: 'wordle-stats', message: String(e && e.message || e) }); })
         .then(function () { var tries = 0; (function poll() { setTimeout(function () { reportStreak().then(function (st) { if ((!st || (st.state !== 'started' && st.state !== 'continued')) && ++tries < 4) poll(); }); }, 1200); })(); });
       postNative({ type: 'dailyplay:game_completed', game: 'wordle', data: { guesses: wwGuesses.length, won: won } });
