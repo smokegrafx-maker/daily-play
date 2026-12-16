@@ -318,7 +318,7 @@
   /* Word Guess screens (info / statistics) size to their content in page flow. The bottom-sheet build gave them a locked sheet height
      to fill; that lock is skipped whenever the sheet is not on screen at load, which left these panes 0px tall (a blank white page). */
   .hs-page .lww-sheet { height:auto !important; }
-  .hs-page .lww-help, .hs-page .lww-stats { flex:0 0 auto; min-height:0; overflow:visible; }
+  .hs-page .lww-help, .hs-page .lww-stats { position:absolute; left:0; right:0; margin-inline:auto; z-index:6; background:var(--background); flex:0 0 auto; min-height:0; overflow:visible; }
   .hs-page .lww-help-card { flex:0 0 auto; min-height:0; overflow:visible; padding:24px 18px; }
   /* neutral message state (loading / next game date / error) reuses the designed question block */
   .lws-question-wrap[data-empty="true"] .lws-options { display:none; }
@@ -796,7 +796,7 @@
 
     var wwLoading = false;
     function wwHandleKey(key) {
-      if (wwGameOver || wwLoading) return;
+      if (wwGameOver || wwLoading || wwPaneOpen()) return;
       if (key === 'ENTER') { wwSubmitGuess(); return; }
       if (key === 'BACK') { wwCurrentGuess = wwCurrentGuess.slice(0, -1); wwRenderCurrentRow(); return; }
       if (/^[A-Z]$/.test(key) && wwCurrentGuess.length < 5) { wwCurrentGuess += key; wwRenderCurrentRow(); }
@@ -893,6 +893,8 @@
     function wwShowGameOrResult() {
       wwPopOut(wwHelpPane);
       wwPopOut(wwStatsPane);
+      wwSheet.style.minHeight = '';
+      return;   // overlays: the board / result underneath was never hidden
       if (wwGameOver) {
         wwGameWrap.style.display = 'none';
         wwResultPane.style.display = 'flex'; wwResultPane.setAttribute('data-active', 'true');
@@ -901,18 +903,23 @@
         wwGameWrap.style.display = '';
       }
     }
+    // Info / Statistics are OVERLAYS: they sit on top of whatever view is showing (the board, or the win/loss illustration) and
+    // cover it without moving or hiding it, so nothing is pushed down when they open.
+    function wwPaneOpen() { return wwHelpPane.getAttribute('data-active') === 'true' || wwStatsPane.getAttribute('data-active') === 'true'; }
+    function wwOverlay(pane) {
+      var anchor = wwResultPane.style.display === 'flex' ? wwResultPane : wwGameWrap;
+      pane.style.top = anchor.offsetTop + 'px'; pane.style.minHeight = anchor.offsetHeight + 'px';
+      wwPopIn(pane);
+      wwSheet.style.minHeight = (anchor.offsetTop + Math.max(anchor.offsetHeight, pane.offsetHeight) + 16) + 'px';   // grow below if the panel is taller than the view it covers
+    }
     document.getElementById('lww-help-btn').addEventListener('click', function () {
-      wwGameWrap.style.display = 'none';
-      wwResultPane.style.display = 'none'; wwResultPane.setAttribute('data-active', 'false');
       wwPopOut(wwStatsPane);
-      wwPopIn(wwHelpPane);
+      wwOverlay(wwHelpPane);
     });
     document.getElementById('lww-help-back').addEventListener('click', wwShowGameOrResult);
     document.getElementById('lww-stats-btn').addEventListener('click', function () {
-      wwGameWrap.style.display = 'none';
-      wwResultPane.style.display = 'none'; wwResultPane.setAttribute('data-active', 'false');
       wwPopOut(wwHelpPane);
-      wwPopIn(wwStatsPane);
+      wwOverlay(wwStatsPane);
     });
     document.getElementById('lww-stats-back').addEventListener('click', wwShowGameOrResult);
 
