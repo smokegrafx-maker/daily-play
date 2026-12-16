@@ -315,6 +315,11 @@
   .hs-page .lww-grid { max-width:340px; }
   /* in page flow the question/result blocks size to their content (the bottom sheet gave them a fixed height to fill) */
   .hs-page .lws-question-wrap, .hs-page .lws-result { flex:0 0 auto; max-width:none; }
+  /* Word Guess screens (info / statistics) size to their content in page flow. The bottom-sheet build gave them a locked sheet height
+     to fill; that lock is skipped whenever the sheet is not on screen at load, which left these panes 0px tall (a blank white page). */
+  .hs-page .lww-sheet { height:auto !important; }
+  .hs-page .lww-help, .hs-page .lww-stats { flex:0 0 auto; min-height:0; overflow:visible; }
+  .hs-page .lww-help-card { flex:0 0 auto; min-height:0; overflow:visible; padding:24px 18px; }
   /* neutral message state (loading / next game date / error) reuses the designed question block */
   .lws-question-wrap[data-empty="true"] .lws-options { display:none; }
   .lws-question-wrap[data-empty="true"] .lws-question { text-align:center; margin:auto 0; }
