@@ -819,6 +819,7 @@
     }
     function wwSubmitGuess() {
       if (wwCurrentGuess.length !== 5) return;
+      if (typeof wwLiveValid === 'function' && !wwLiveValid(wwCurrentGuess)) { wwOpenToast('danger', 'Not in word list'); setTimeout(wwCloseToast, 1200); return; }
       var r = wwGuesses.length;
       var guess = wwCurrentGuess;
       var states = wwEvaluateGuess(guess, WW_WORD);
@@ -839,6 +840,7 @@
       }
       wwGuesses.push(guess);
       wwCurrentGuess = '';
+      if (typeof wwLiveAfterGuess === 'function') wwLiveAfterGuess();
       var won = guess === WW_WORD;
       var lost = !won && wwGuesses.length >= 6;
       if (!won && !lost) return;
@@ -953,6 +955,7 @@
     var LL = {
       clientId: 'IdeCs4AQbHAd86xf6SwHgnmhNkcM2jEgww1OAQ4v',   // "Texas Tech Prod" LiveLike application
       gameId:   'G-01J98XY718P2DYDE12CFXWCBBY',                  // Texas Tech trivia game (texastech.com/arcade)
+      wordGameId: 'G-01J2XSR8VG86A7CAH78C3NT1MK',                // Texas Tech Guess 'Em (Word Guess), daily word
       api:      'https://cf-blast.livelikecdn.com/api/v1/',
       sdk:      'https://arcade-web.livelikecdn.com/trivia-1.20.0.js',
       progressActionKey: 'game-completed',                       // the live "Daily Play Streak" progress action
@@ -1235,8 +1238,97 @@
         completedThisOpen = false;
       }, outMs + 30);
     }
+
+    // ---- Word Guess, driven by LiveLike's guess-the-word endpoints (same designed screens) ----
+    //   GET  v2/minigames/{wordGameId}/instances/list           -> the (single, always-on) instance
+    //   GET  v2/minigames/{gameId}/{instanceId}/                -> display name, setting.disable_dictionary
+    //   GET  v2/minigames/wordle/{gameId}/{instanceId}/word/    -> TODAY's word + day + available/next_available (changes daily, server side)
+    //   GET  v1/minigames/instance/{instanceId}/stats/?level_id=<day>  (raw token) -> saved game state for resume
+    //   POST v1/minigames/wordle/gamestate/                     after every guess (resume + cross-device)
+    //   POST v1/minigames/wordle/stats/                         on completion -> LiveLike records the play and the Daily Play streak ticks
+    var W = null, wwLive = false;
+    function wordGameId() { return P.get('wordGameId') || LL.wordGameId; }
+    function loadWord() {
+      return initLiveLike().then(function (s) {
+        var tok = s.profile.access_token, gid = wordGameId();
+        return arcade('GET', ARC2 + 'minigames/instances/' + gid + '/list/?application_id=' + LL.clientId + '&all=yes', tok).then(function (l) {
+          var inst = (l.results || []).filter(function (d) { return d.active === 'ACTIVE'; })[0];
+          if (!inst) return { none: true };
+          var iid = inst.instance_id;
+          return Promise.all([
+            arcade('GET', ARC2 + 'minigames/' + gid + '/' + iid + '/?application_id=' + LL.clientId, tok),
+            ajax(ARC2 + 'minigames/wordle/' + gid + '/' + iid + '/word/?application_id=' + LL.clientId)
+          ]).then(function (r) {
+            var det = r[0], w = r[1], entries = w.value || [];
+            if (!Array.isArray(entries)) entries = [];
+            var entry = entries.filter(function (e) { return e.word_len === 5; })[0] || entries[0];
+            if (!w.available || !entry || !entry.word) return { none: true, next: w.next_available ? Date.parse(w.next_available) : null };
+            return arcade('GET', ARC1 + 'minigames/instance/' + iid + '/stats/?level_id=' + encodeURIComponent(w.day || ''), tok).catch(function () { return {}; }).then(function (st) {
+              var saved = null; try { var raw = st && st.gamestate && st.gamestate[entry.word_id]; if (raw) saved = JSON.parse(raw); } catch (e) {}
+              var dict = null, needDict = det.setting && det.setting.disable_dictionary === false;
+              return (needDict && w.allowed_list ? ajax(w.allowed_list).catch(function () { return null; }) : Promise.resolve(null)).then(function (list) {
+                return { none: false, token: tok, instanceId: iid, detail: det, entry: entry, saved: saved, dict: list && list[String(entry.word_len)] ? new Set(list[String(entry.word_len)]) : null,
+                         attempts: entry.attempts || 6, name: det.display_name || '' };
+              });
+            });
+          });
+        });
+      });
+    }
+    function wwNotice(text) {
+      wwGameWrap.style.display = 'none'; wwResultImg.style.display = 'none'; wwResultCap.textContent = text;
+      wwResultPane.style.display = 'flex'; void wwResultPane.offsetWidth; wwResultPane.setAttribute('data-active', 'true');
+    }
+    function wwFillRow(r, guess) {
+      var states = wwEvaluateGuess(guess, WW_WORD);
+      for (var c = 0; c < 5; c++) {
+        var tile = wwGrid.querySelector('.lww-tile[data-row="' + r + '"][data-col="' + c + '"]');
+        tile.querySelector('p').textContent = guess[c]; tile.setAttribute('data-state', states[c]);
+        var L = guess[c]; if (!wwKeyStates[L] || WW_STATE_RANK[states[c]] > WW_STATE_RANK[wwKeyStates[L]]) wwKeyStates[L] = states[c];
+      }
+    }
+    function startWord() {
+      wwLive = true; W = null; wwResetGame(); wwGameOver = true;         // lock input until today's word has loaded
+      return loadWord().then(function (r) {
+        if (r.none) { wwNotice(r.next ? 'The next word is on ' + fmtNext(r.next) + '.' : 'Word Guess isn’t available right now.'); return; }
+        W = r; WW_WORD = r.entry.word.toUpperCase();
+        if (r.name && !brandOff) { lwwTitleEl.textContent = r.name; }
+        var guesses = (r.saved && r.saved.answerBoard || []).map(function (g) { return String(g).toUpperCase(); }).filter(function (g) { return g.length === 5; });
+        wwResetGame(); wwGameOver = false;
+        guesses.forEach(function (g, i) { wwFillRow(i, g); });
+        wwGuesses = guesses.slice();
+        wwKeyboard.querySelectorAll('.lww-key').forEach(function (k) { var st = wwKeyStates[k.getAttribute('data-key')]; if (st) k.setAttribute('data-state', st); });
+        var won = guesses.indexOf(WW_WORD) >= 0;
+        if (won || guesses.length >= r.attempts) { wwGameOver = true; wwWon = won; wwSetResultPane(won); setCTA(true); }   // already played today
+      }).catch(function (e) { console.warn('[DailyPlay] word load failed', e); postNative({ type: 'dailyplay:error', where: 'word', message: String(e && e.message || e) }); wwNotice('Word Guess is unavailable right now. Please try again.'); });
+    }
+    function wwStateJson(won, over) {
+      var rows = [];
+      for (var r = 0; r < 6; r++) {
+        var g = (wwGuesses[r] || '').toLowerCase(), st = g ? wwEvaluateGuess(g.toUpperCase(), WW_WORD) : null, row = [];
+        for (var c = 0; c < 5; c++) row.push({ letter: g ? g[c] : '', state: st ? st[c] : 0 });
+        rows.push(row);
+      }
+      var ls = {}; Object.keys(wwKeyStates).forEach(function (k) { ls[k.toLowerCase()] = wwKeyStates[k]; });
+      var cur = won ? wwGuesses.length - 1 : (over ? 5 : wwGuesses.length);
+      return JSON.stringify({ board: rows, currentRowIndex: cur, letterStates: ls, success: !!won, message: '', answerBoard: wwGuesses.map(function (g) { return g.toLowerCase(); }),
+        guessedAt: won ? wwGuesses.length : -1, answer: W.entry });
+    }
+    function wwLiveValid(guess) { return !W || !W.dict || W.dict.has(guess.toLowerCase()) || guess === WW_WORD; }
+    function wwLiveAfterGuess() {          // called right after a guess is pushed to wwGuesses
+      if (!wwLive || !W) return;
+      var last = wwGuesses[wwGuesses.length - 1], won = last === WW_WORD, over = won || wwGuesses.length >= W.attempts, tok = W.token;
+      arcade('POST', ARC1 + 'minigames/wordle/gamestate/', tok, { instance_id: W.instanceId, game_id: wordGameId(), word_id: W.entry.word_id, state: wwStateJson(won, over) })
+        .catch(function (e) { postNative({ type: 'dailyplay:error', where: 'wordle-gamestate', message: String(e && e.message || e) }); });
+      if (!over) return;
+      completedThisOpen = true;
+      arcade('POST', ARC1 + 'minigames/wordle/stats/', tok, { board: wwGuesses.map(function (g) { return g.toLowerCase(); }), game_id: wordGameId(), guessed_at: won ? wwGuesses.length : -1, instance_id: W.instanceId, word_id: W.entry.word_id, word_hash: last.toLowerCase() })
+        .catch(function (e) { postNative({ type: 'dailyplay:error', where: 'wordle-stats', message: String(e && e.message || e) }); })
+        .then(function () { var tries = 0; (function poll() { setTimeout(function () { reportStreak().then(function (st) { if ((!st || (st.state !== 'started' && st.state !== 'continued')) && ++tries < 4) poll(); }); }, 1200); })(); });
+      postNative({ type: 'dailyplay:game_completed', game: 'wordle', data: { guesses: wwGuesses.length, won: won } });
+    }
     function openGame() {
-      if (gameVariant === 'wordle') { fetchBrand(); if (playedToday) { wwReopenReview(); } else { wwResetGame(); } openSheet(wwSheet); return; }
+      if (gameVariant === 'wordle') { fetchBrand(); if (liveEnabled) { startWord(); } else { wwLive = false; if (playedToday) { wwReopenReview(); } else { wwResetGame(); } } openSheet(wwSheet); return; }
       if (liveEnabled) { startTrivia(); openSheet(sheet); return; }   // designed screens, driven by LiveLike's endpoints
       liveActive = false;
       if (playedToday) {
