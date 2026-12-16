@@ -789,8 +789,9 @@
       else if (/^[A-Z]$/.test(k)) wwHandleKey(k);
     });
 
+    var wwLoading = false;
     function wwHandleKey(key) {
-      if (wwGameOver) return;
+      if (wwGameOver || wwLoading) return;
       if (key === 'ENTER') { wwSubmitGuess(); return; }
       if (key === 'BACK') { wwCurrentGuess = wwCurrentGuess.slice(0, -1); wwRenderCurrentRow(); return; }
       if (/^[A-Z]$/.test(key) && wwCurrentGuess.length < 5) { wwCurrentGuess += key; wwRenderCurrentRow(); }
@@ -1309,6 +1310,7 @@
       host.insertBefore(row, host.firstChild);
     })();
     function wwNotice(text) {
+      wwPopOut(wwHelpPane); wwPopOut(wwStatsPane);
       wwGameWrap.style.display = 'none'; wwResultImg.style.display = 'none'; wwResultCap.textContent = text;
       wwResultPane.style.display = 'flex'; void wwResultPane.offsetWidth; wwResultPane.setAttribute('data-active', 'true');
     }
@@ -1321,18 +1323,23 @@
       }
     }
     function startWord(pre) {
-      wwLive = true; W = null; wwResetGame(); wwGameOver = true;         // lock input until today's word has loaded
+      wwLive = true; W = null; wwResetGame(); wwLoading = true;          // keys are locked until today's word has loaded (the icons/screens stay usable)
       return (pre ? Promise.resolve(pre) : loadWord()).then(function (r) {
         if (r.none) { wwNotice(r.next ? 'The next word is on ' + fmtNext(r.next) + '.' : 'Word Guess isn’t available right now.'); return; }
         W = r; WW_WORD = r.entry.word.toUpperCase(); wwRenderStats(r.stats);
         if (r.name && !brandOff) { lwwTitleEl.textContent = r.name; }
         var guesses = (r.saved && r.saved.answerBoard || []).map(function (g) { return String(g).toUpperCase(); }).filter(function (g) { return g.length === 5; });
-        wwResetGame(); wwGameOver = false;
+        wwLoading = false;                      // no reset here: a screen the fan already opened must not be wiped by the data arriving
         guesses.forEach(function (g, i) { wwFillRow(i, g); });
         wwGuesses = guesses.slice();
         wwKeyboard.querySelectorAll('.lww-key').forEach(function (k) { var st = wwKeyStates[k.getAttribute('data-key')]; if (st) k.setAttribute('data-state', st); });
         var won = guesses.indexOf(WW_WORD) >= 0;
-        if (won || guesses.length >= r.attempts) { wwGameOver = true; wwWon = won; wwSetResultPane(won); setCTA(true); }   // already played today
+        if (won || guesses.length >= r.attempts) {                                                  // already played today
+          wwGameOver = true; wwWon = won; setCTA(true);
+          var open = ['lww-help', 'lww-stats'].some(function (id) { return document.getElementById(id).getAttribute('data-active') === 'true'; });
+          if (open) { wwResultImg.src = won ? WIN_SRC : LOSS_SRC; wwResultImg.alt = won ? 'Win' : 'Loss'; wwResultCap.textContent = won ? 'Well done!' : 'Better luck next time!'; }   // Back to Game will land on the result
+          else wwSetResultPane(won);
+        }
       }).catch(function (e) { console.warn('[DailyPlay] word load failed', e); postNative({ type: 'dailyplay:error', where: 'word', message: String(e && e.message || e) }); wwNotice('Word Guess is unavailable right now. Please try again.'); });
     }
     function wwStateJson(won, over) {
