@@ -1009,8 +1009,8 @@
       lwsTitleEl.textContent = schoolNames[v] + ' Trivia'; lwwTitleEl.textContent = schoolNames[v] + ' Word Guess';
     }
     function setTheme(v) { if (v === 'light' || v === 'dark') hsPage.setAttribute('data-theme', v); }
-    var gameVariant = 'trivia';
-    function setGame(v) { if (v === 'trivia' || v === 'wordle') gameVariant = v; }
+    var gameVariant = 'auto';       // auto = pick whichever game still has a play left today (trivia is weekly, Word Guess daily)
+    function setGame(v) { if (v === 'trivia' || v === 'wordle' || v === 'auto') gameVariant = v; }
 
     // ---- LiveLike session: app resource -> profile -> periodic streak definition -> user streak ----
     var P = new URLSearchParams(window.location.search);
@@ -1183,9 +1183,9 @@
       resetQuestion();
       if (q.impression) arcade('POST', q.impression, 'Bearer ' + session.profile.access_token).catch(function () {});
     }
-    function startTrivia() {
+    function startTrivia(pre) {
       liveActive = true; T = null; showNotice('Loading…');
-      return loadTrivia().then(function (r) {
+      return (pre ? Promise.resolve(pre) : loadTrivia()).then(function (r) {
         if (r.none || !r.questions.length) { showNotice(r.nextPublish ? 'The next trivia is on ' + fmtNext(r.nextPublish) + '.' : 'Trivia isn’t available right now.'); return; }
         T = { instanceId: r.instanceId, token: r.token, questions: r.questions, idx: 0, correct: 0, credit: false, done: false, nextPublish: r.nextPublish };
         r.questions.forEach(function (q) { if (q.answeredChoice) { T.credit = true; if (q.wasCorrect) T.correct++; } });
@@ -1287,9 +1287,9 @@
         var L = guess[c]; if (!wwKeyStates[L] || WW_STATE_RANK[states[c]] > WW_STATE_RANK[wwKeyStates[L]]) wwKeyStates[L] = states[c];
       }
     }
-    function startWord() {
+    function startWord(pre) {
       wwLive = true; W = null; wwResetGame(); wwGameOver = true;         // lock input until today's word has loaded
-      return loadWord().then(function (r) {
+      return (pre ? Promise.resolve(pre) : loadWord()).then(function (r) {
         if (r.none) { wwNotice(r.next ? 'The next word is on ' + fmtNext(r.next) + '.' : 'Word Guess isn’t available right now.'); return; }
         W = r; WW_WORD = r.entry.word.toUpperCase();
         if (r.name && !brandOff) { lwwTitleEl.textContent = r.name; }
@@ -1327,7 +1327,36 @@
         .then(function () { var tries = 0; (function poll() { setTimeout(function () { reportStreak().then(function (st) { if ((!st || (st.state !== 'started' && st.state !== 'continued')) && ++tries < 4) poll(); }); }, 1200); })(); });
       postNative({ type: 'dailyplay:game_completed', game: 'wordle', data: { guesses: wwGuesses.length, won: won } });
     }
+
+    // ---- which game opens: trivia is a weekly game, Word Guess is daily. With no ?game= the page picks the game that still
+    // has a play left today, so a fan who already finished this week's trivia is pushed on to today's Word Guess
+    // (a fresh chance to earn the daily streak) instead of being shown the old trivia result again. ----
+    function triviaDone(t) { return !!(t && !t.none && t.questions && t.questions.length && t.questions.every(function (q) { return q.answeredChoice; })); }
+    function wordDone(w) {
+      if (!w || w.none || !w.saved) return false;
+      var g = (w.saved.answerBoard || []).map(function (x) { return String(x).toUpperCase(); }), word = w.entry.word.toUpperCase();
+      return g.indexOf(word) >= 0 || g.length >= (w.attempts || 6);
+    }
+    function pickGame(t, w) {
+      var tAvail = !!(t && !t.none && t.questions && t.questions.length), wAvail = !!(w && !w.none);
+      if (tAvail && !triviaDone(t)) return 'trivia';
+      if (wAvail && !wordDone(w)) return 'wordle';
+      if (wAvail) return 'wordle';           // both finished: show today's (most recent) play
+      return 'trivia';
+    }
+    function openAuto() {
+      var safe = function (p) { return p.catch(function (e) { postNative({ type: 'dailyplay:error', where: 'auto-pick', message: String(e && e.message || e) }); return null; }); };
+      return Promise.all([safe(loadTrivia()), safe(loadWord())]).then(function (r) {
+        var g = pickGame(r[0], r[1]); gameVariant = g;
+        postNative({ type: 'dailyplay:game_selected', game: g, reason: g === 'wordle' ? (triviaDone(r[0]) || !(r[0] && !r[0].none) ? 'trivia-done-or-unavailable' : 'default') : 'trivia-available' });
+        fetchBrand();
+        if (g === 'wordle') { startWord(r[1]); openSheet(wwSheet); }
+        else { startTrivia(r[0] || undefined); openSheet(sheet); }
+      });
+    }
     function openGame() {
+      if (gameVariant === 'auto' && liveEnabled) { openAuto(); return; }
+      if (gameVariant === 'auto') gameVariant = 'trivia';
       if (gameVariant === 'wordle') { fetchBrand(); if (liveEnabled) { startWord(); } else { wwLive = false; if (playedToday) { wwReopenReview(); } else { wwResetGame(); } } openSheet(wwSheet); return; }
       if (liveEnabled) { startTrivia(); openSheet(sheet); return; }   // designed screens, driven by LiveLike's endpoints
       liveActive = false;
@@ -1351,7 +1380,7 @@
     function onMsg(e) { var d = e.data; try { if (typeof d === 'string') d = JSON.parse(d); } catch (x) { return; } if (d && d.type === 'dailyplay:config') applyConfig(d); }
     window.addEventListener('message', onMsg); document.addEventListener('message', onMsg);   // (document: react-native-webview on Android)
 
-    setSchool(P.get('school') || 'rockmount'); setTheme(P.get('theme') || 'light'); setGame(P.get('game') || 'trivia');
+    setSchool(P.get('school') || 'rockmount'); setTheme(P.get('theme') || 'light'); setGame(P.get('game') || 'auto');
     if (liveEnabled) reportStreak();                     // app can show the real streak even before a game is played
     postNative({ type: 'dailyplay:ready' });
     // let first paint land, then slide the drawer up (the app has already decided to show this view)
