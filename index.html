@@ -311,7 +311,7 @@
     padding:10px 24px calc(16px + env(safe-area-inset-bottom,0px)); }
   .hs-page .lw-sheet:not([data-page-active]) { display:none; }
   .hs-page .lw-sheet[data-page-active] { visibility:visible !important; }
-  .hs-page .lws-drag { pointer-events:none; cursor:default; }
+  .hs-page .lws-drag { display:none; }   /* no swipe bar: the app's own bottom sheet supplies the handle */
   .hs-page .lww-grid { max-width:340px; }
   /* in page flow the question/result blocks size to their content (the bottom sheet gave them a fixed height to fill) */
   .hs-page .lws-question-wrap, .hs-page .lws-result { flex:0 0 auto; max-width:none; }
